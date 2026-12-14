@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "カタルシス | Catharsis",
+  "short_name": "カタルシス",
+  "lang": "ja",
+  "description": "幹線道路沿いのトイレと駐車・停車情報",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#142b31",
+  "background_color": "#e6efeb",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
