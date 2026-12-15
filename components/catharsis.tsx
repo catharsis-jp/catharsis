@@ -1,11 +1,11 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { AlertCircle, CarFront, Check, ClipboardPenLine, Crosshair, MapPin, Navigation, Plus, RotateCw, Sparkles, Toilet as ToiletIcon, Trash2, Truck } from "lucide-react";
+import { AlertCircle, CarFront, Check, ClipboardPenLine, Crosshair, Navigation, Plus, RotateCw, Sparkles, Toilet as ToiletIcon, Trash2, Truck } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { deleteToilet, fetchToilets, saveToilet } from "../lib/supabase";
 import {
-  carParking, equipmentLabels, facilities, filters, getGps, matchesFilter, statusLabels, truckParking,
+  carParking, equipmentLabels, facilities, normalizeCar, normalizeTruck, filters, getGps, matchesFilter, statusLabels, truckParking,
   type Coordinates, type Filter, type GpsFix, type Survey, type Toilet,
 } from "../lib/toilets";
 import { Editor } from "./editor";
@@ -38,10 +38,12 @@ function Detail({ toilet, onClose, onEdit, onDelete }: {
     return toilet.is_surveyed && value ? options[value] : "未調査";
   }
 
+  const car = normalizeCar(toilet.car_parking);
+  const truck = normalizeTruck(toilet.truck_parking);
   const rows: { label: string; icon: ReactNode; value: string; tone?: string }[] = [
     { label: "トイレ貸出", icon: <ToiletIcon size={19} />, value: rating(statusLabels, status), tone: status ?? "unknown" },
-    { label: "乗用車停車", icon: <CarFront size={19} />, value: rating(carParking, toilet.car_parking) },
-    { label: "トラック停車", icon: <Truck size={19} />, value: rating(truckParking, toilet.truck_parking) },
+    { label: "乗用車の駐車環境", icon: <CarFront size={19} />, value: toilet.is_surveyed && toilet.car_parking && !car ? "要確認" : rating(carParking, car) },
+    { label: "トラックの駐車環境", icon: <Truck size={19} />, value: toilet.is_surveyed && toilet.truck_parking && !truck ? "要確認" : rating(truckParking, truck) },
     ...(status === "ng" ? [] : [
       { label: "清潔度", icon: <Sparkles size={19} />, value: rating(equipmentLabels, toilet.cleanliness) },
     ]),
@@ -211,10 +213,6 @@ export default function Catharsis() {
     <main className="app">
       <MainMap toilets={visible} gps={gps} focus={focus} onSelect={setSelectedId} />
       <div className="map-header">
-        <header className="brand">
-          <span className="brand-icon"><MapPin size={22} strokeWidth={2.7} /></span>
-          <h1>カタルシス <span>Catharsis</span></h1>
-        </header>
         <nav className="filters" aria-label="地図の絞り込み">
           {(Object.keys(filters) as Filter[]).map((key) => (
             <button className="filter" type="button" key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>
@@ -222,6 +220,7 @@ export default function Catharsis() {
             </button>
           ))}
         </nav>
+        <img className="map-logo" src="/icon-192.png" alt="かたるしす" width="40" height="40" />
         <div className="map-feedback">
           {loading ? <span className="map-count" role="status">施設を読み込み中…</span> : loadError ? (
             <div className="load-error" role="alert">

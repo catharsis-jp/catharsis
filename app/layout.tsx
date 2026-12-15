@@ -3,14 +3,14 @@ import "leaflet/dist/leaflet.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "カタルシス | Catharsis",
+  title: "かたるしす",
   description: "幹線道路沿いのトイレと駐車・停車情報",
   manifest: "/manifest.json",
   icons: {
     icon: "/icon-192.png",
     apple: { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
   },
-  appleWebApp: { capable: true, title: "カタルシス", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "かたるしす", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {

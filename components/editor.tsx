@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { LocateFixed, MapPin, Save } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
-  carParking, chains, cleanliness, facilities, getGps, tokyo, toiletStatuses, truckParking,
+  carParking, chains, cleanliness, facilities, normalizeCar, normalizeTruck, getGps, tokyo, toiletStatuses, truckParking,
   type Coordinates, type Status, type Survey, type Toilet,
 } from "../lib/toilets";
 import { hasNearbyPin } from "../lib/supabase";
@@ -68,8 +68,8 @@ export function Editor({ original, gps, onFix, onClose, onSave, onDelete }: {
   const [name, setName] = useState(original?.name ?? "");
   const [chain, setChain] = useState(original?.chain_name?.trim() || null);
   const [toilet, setToilet] = useState(() => initialStatus(original));
-  const [car, setCar] = useState(original?.car_parking ?? null);
-  const [truck, setTruck] = useState(original?.truck_parking ?? null);
+  const [car, setCar] = useState(() => normalizeCar(original?.car_parking ?? null));
+  const [truck, setTruck] = useState(() => normalizeTruck(original?.truck_parking ?? null));
   const [clean, setClean] = useState<keyof typeof cleanliness | null>(
     original?.toilet_status === "ng" || original?.cleanliness === "dirty" ? null : original?.cleanliness ?? null,
   );
@@ -215,8 +215,11 @@ export function Editor({ original, gps, onFix, onClose, onSave, onDelete }: {
           }} />
         {original?.toilet_status === "conditional" && !toilet &&
           <p className="field-help">旧評価は「条件付き」です。現在の貸出条件を選択してください。</p>}
-        <Choices name="car" label="乗用車停車" options={carParking} value={car} onChange={setCar} />
-        <Choices name="truck" label="トラック停車" options={truckParking} value={truck} onChange={setTruck} />
+        <Choices name="car" label="乗用車の駐車環境" options={carParking} value={car} onChange={setCar} />
+        <Choices name="truck" label="トラックの駐車環境" options={truckParking} value={truck} onChange={setTruck} />
+        {original?.truck_parking && !truck && (
+          <p className="field-help">旧データの駐車環境は要確認です。トラックの項目を選択してください。</p>
+        )}
         <Choices name="clean" label="清潔度（設備状態）" disabled={() => toilet === "ng"} options={cleanliness} value={clean} onChange={setClean} />
         <div className="field">
           <label htmlFor="memo">一言メモ <span className="optional">任意</span></label>

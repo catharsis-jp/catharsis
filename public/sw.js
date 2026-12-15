@@ -1,4 +1,4 @@
-const cacheName = "catharsis-offline-v1";
+const cacheName = "catharsis-offline-v2";
 const offlinePage = "/offline.html";
 
 self.addEventListener("install", (event) => {

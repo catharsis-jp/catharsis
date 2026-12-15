@@ -17,17 +17,53 @@ export const toiletStatuses = {
 } as const;
 
 export const carParking = {
-  parking: "駐車場あり",
-  shoulder: "路肩停車OK",
+  parking: "専用Pあり",
+  shoulder: "路肩余裕あり",
   difficult: "停車困難",
 } as const;
 
 export const truckParking = {
-  large_lot: "大駐車場あり",
+  large_lot: "大型Pあり",
+  four_ton_lot: "4tPあり",
   wide_shoulder: "路肩余裕あり",
-  selective: "場所選べば可",
   difficult: "停車困難",
 } as const;
+
+type CarParking = keyof typeof carParking;
+type TruckParking = keyof typeof truckParking;
+
+function parkingReader<K extends string>(options: Record<K, string>, aliases: Record<string, K>) {
+  const lookup = new Map<string, K>();
+  for (const code of Object.keys(options) as K[]) {
+    lookup.set(code, code);
+    lookup.set(options[code].toLowerCase(), code);
+  }
+  for (const label of Object.keys(aliases)) lookup.set(label, aliases[label]);
+
+  return (value: string | null): K | null => {
+    if (!value) return null;
+    const key = value.normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+    return lookup.get(key) ?? null;
+  };
+}
+
+export const normalizeCar = parkingReader<CarParking>(carParking, {
+  "駐車場あり": "parking",
+  "路上可": "shoulder",
+  "路上注意": "shoulder",
+  "路肩停車ok": "shoulder",
+  "不可": "difficult",
+});
+
+export const normalizeTruck = parkingReader<TruckParking>(truckParking, {
+  "大駐車場あり": "large_lot",
+  "大型可": "large_lot",
+  "4t可": "four_ton_lot",
+  "路上可": "wide_shoulder",
+  "路上注意": "wide_shoulder",
+  "路肩停車ok": "wide_shoulder",
+  "不可": "difficult",
+});
 
 export const cleanliness = {
   clean: "きれい",
@@ -42,7 +78,7 @@ export type Status = keyof typeof toiletStatuses;
 export const filters = {
   all: "すべて",
   ok: "トイレOKのみ",
-  truck: "トラック停車可",
+  truck: "トラックP・路肩余裕あり",
   convenience: "コンビニ",
   public_toilet: "公衆便所",
   unsurveyed: "未調査のみ",
@@ -59,8 +95,8 @@ export type Toilet = {
   lat: number;
   lng: number;
   toilet_status: keyof typeof statusLabels | null;
-  car_parking: keyof typeof carParking | null;
-  truck_parking: keyof typeof truckParking | null;
+  car_parking: string | null;
+  truck_parking: string | null;
   cleanliness: keyof typeof equipmentLabels | null;
   memo: string | null;
   is_surveyed: boolean;
@@ -69,8 +105,8 @@ export type Toilet = {
 
 export type Survey = Toilet & {
   toilet_status: Status;
-  car_parking: NonNullable<Toilet["car_parking"]>;
-  truck_parking: NonNullable<Toilet["truck_parking"]>;
+  car_parking: CarParking;
+  truck_parking: TruckParking;
   cleanliness: keyof typeof cleanliness | null;
   updated_by: "カタルシス";
   is_anchor: true;
@@ -82,15 +118,16 @@ export type Coordinates = { lat: number; lng: number };
 export type GpsFix = Coordinates & { accuracy: number };
 export const tokyo = { lat: 35.686, lng: 139.658 };
 
-export function canStopTruck(toilet: Toilet) {
-  return toilet.is_surveyed && toilet.truck_parking !== null && toilet.truck_parking !== "difficult";
+function hasTruckSpace(toilet: Toilet) {
+  const parking = normalizeTruck(toilet.truck_parking);
+  return toilet.is_surveyed && parking !== null && parking !== "difficult";
 }
 
 export function matchesFilter(toilet: Toilet, filter: Filter) {
   switch (filter) {
     case "all": return true;
     case "ok": return toilet.is_surveyed && (toilet.toilet_status === "ok" || toilet.toilet_status === "no_ask");
-    case "truck": return canStopTruck(toilet);
+    case "truck": return hasTruckSpace(toilet);
     case "unsurveyed": return !toilet.is_surveyed;
     default: return toilet.facility_type === filter;
   }
