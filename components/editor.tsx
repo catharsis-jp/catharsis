@@ -4,9 +4,10 @@ import dynamic from "next/dynamic";
 import { LocateFixed, MapPin, Save } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
-  carParking, cleanliness, facilities, getGps, tokyo, toiletStatuses, truckParking,
-  type Coordinates, type Survey, type Toilet,
+  carParking, chains, cleanliness, facilities, getGps, tokyo, toiletStatuses, truckParking,
+  type Coordinates, type Status, type Survey, type Toilet,
 } from "../lib/toilets";
+import { hasNearbyPin } from "../lib/supabase";
 import type { MapFocus } from "./map";
 import { Sheet } from "./sheet";
 
@@ -15,11 +16,21 @@ const PositionMap = dynamic(() => import("./map").then((module) => module.Positi
   loading: () => <div className="position-map grid place-items-center">地図を読み込み中…</div>,
 });
 
-const nameChips = ["セブン-イレブン ", "ファミリーマート ", "ローソン ", "ミニストップ ", "デイリーヤマザキ ", "公衆トイレ"];
+function blockedForPublic(status: Status | null) {
+  return status === "ng" || status === "no_ask";
+}
 
-function Choices<K extends string>({ name, label, options, value, onChange }: {
+function initialStatus(original: Toilet | null): Status | null {
+  const value = original?.toilet_status;
+  if (value === "conditional") return null;
+  if (original?.facility_type === "public_toilet" && blockedForPublic(value ?? null)) return "ok";
+  return value ?? "ok";
+}
+
+function Choices<K extends string>({ name, label, options, value, onChange, disabled }: {
   name: string;
   label: string;
+  disabled?: (key: K) => boolean;
   options: Record<K, string>;
   value: K | null;
   onChange: (value: K) => void;
@@ -29,11 +40,11 @@ function Choices<K extends string>({ name, label, options, value, onChange }: {
   return (
     <fieldset className="field">
       <legend>{label}</legend>
-      <div className={keys.length === 4 ? "segments segments--four" : "segments"}>
+      <div className="segments">
         {keys.map((key) => (
           <label key={key} className="segment">
             <input type="radio" name={name} value={key} checked={key === value}
-              required onChange={() => onChange(key)} />
+              disabled={disabled?.(key)} required onChange={() => onChange(key)} />
             <span>{options[key]}</span>
           </label>
         ))}
@@ -42,11 +53,12 @@ function Choices<K extends string>({ name, label, options, value, onChange }: {
   );
 }
 
-export function Editor({ original, gps, onFix, onClose, onSave }: {
+export function Editor({ original, gps, onFix, onClose, onSave, onDelete }: {
   original: Toilet | null;
   gps: Coordinates | null;
   onFix: (fix: Awaited<ReturnType<typeof getGps>>) => void;
   onClose: () => void;
+  onDelete: (id: string) => Promise<void>;
   onSave: (survey: Survey) => Promise<void>;
 }) {
   const [position, setPosition] = useState<Coordinates | null>(original ?? gps);
@@ -54,11 +66,13 @@ export function Editor({ original, gps, onFix, onClose, onSave }: {
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const [facility, setFacility] = useState<Toilet["facility_type"]>(original?.facility_type ?? "convenience");
   const [name, setName] = useState(original?.name ?? "");
-  const [toilet, setToilet] = useState<Toilet["toilet_status"]>(original?.toilet_status
-    ?? (original?.facility_type === "public_toilet" && !original.is_surveyed ? "ok" : null));
+  const [chain, setChain] = useState(original?.chain_name?.trim() || null);
+  const [toilet, setToilet] = useState(() => initialStatus(original));
   const [car, setCar] = useState(original?.car_parking ?? null);
   const [truck, setTruck] = useState(original?.truck_parking ?? null);
-  const [clean, setClean] = useState(original?.cleanliness ?? null);
+  const [clean, setClean] = useState<keyof typeof cleanliness | null>(
+    original?.toilet_status === "ng" || original?.cleanliness === "dirty" ? null : original?.cleanliness ?? null,
+  );
   const [memo, setMemo] = useState(original?.memo ?? "");
   const [locating, setLocating] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -98,16 +112,24 @@ export function Editor({ original, gps, onFix, onClose, onSave }: {
     }
   }
 
-  function addName(text: string) {
-    setName((previous) => {
-      const separator = previous && !/\s$/.test(previous) ? " " : "";
-      return previous + separator + text;
-    });
+  async function remove() {
+    if (!original || pendingSave.current || locating) return;
+    if (!window.confirm(`「${original.name}」のピンを削除しますか？`)) return;
+    pendingSave.current = true;
+    setSaving(true);
+    try {
+      await onDelete(original.id);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "削除できませんでした。");
+    } finally {
+      pendingSave.current = false;
+      setSaving(false);
+    }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pendingSave.current) return;
+    if (pendingSave.current || locating) return;
     if (!name.trim()) {
       setError("店名・施設名を入力してください。");
       nameInput.current?.focus();
@@ -118,7 +140,7 @@ export function Editor({ original, gps, onFix, onClose, onSave }: {
       positionPanel.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
       return;
     }
-    if (!toilet || !car || !truck || !clean) {
+    if (!toilet || !car || !truck || (toilet !== "ng" && !clean)) {
       setError("評価をすべて選択してください。");
       return;
     }
@@ -128,6 +150,8 @@ export function Editor({ original, gps, onFix, onClose, onSave }: {
     setError("");
     try {
       id.current ??= crypto.randomUUID();
+      if (!original && await hasNearbyPin({ id: id.current, lat: position.lat, lng: position.lng })
+        && !window.confirm("近くに登録済みのピンがあります。本当に新規追加しますか？")) return;
       await onSave({
         id: id.current,
         name: name.trim(),
@@ -137,7 +161,10 @@ export function Editor({ original, gps, onFix, onClose, onSave }: {
         toilet_status: toilet,
         car_parking: car,
         truck_parking: truck,
-        cleanliness: clean,
+        cleanliness: toilet === "ng" ? null : clean,
+        chain_name: facility === "convenience" ? chain : null,
+        is_anchor: true,
+        updated_by: "カタルシス",
         memo: memo.trim(),
         is_surveyed: true,
         updated_at: new Date().toISOString(),
@@ -158,25 +185,39 @@ export function Editor({ original, gps, onFix, onClose, onSave }: {
           <button className="button button--primary w-full" form="survey-form" type="submit" disabled={saving || locating}>
             <Save size={19} />{saving ? "保存中…" : "保存して完了"}
           </button>
+          {original && (
+            <button type="button" className="button button--delete" disabled={saving || locating} onClick={remove}>
+              このピンを削除（閉店・誤データ）
+            </button>
+          )}
         </>
       }>
-      <form id="survey-form" className="survey-form" onSubmit={submit}>
+      <form id="survey-form" className="survey-form" inert={saving} onSubmit={submit}>
         <Choices name="facility" label="施設種別" options={facilities} value={facility} onChange={(next) => {
           setFacility(next);
-          if (next === "public_toilet") setToilet("ok");
+          if (next === "public_toilet" && blockedForPublic(toilet)) setToilet("ok");
         }} />
-        <div className="field">
-          <label htmlFor="facility-name">店名・施設名</label>
-          <input id="facility-name" ref={nameInput} className="text-input" required value={name}
-            placeholder="例：ローソン 環七沿い店" onChange={(event) => setName(event.target.value)} />
-          <div className="name-chips" aria-label="施設名の入力補助">
-            {nameChips.map((chip) => <button key={chip} className="chip" type="button" onClick={() => addName(chip)}>{chip.trim()}</button>)}
+        {facility === "convenience" && (
+          <div className="segments chains" role="group" aria-label="コンビニチェーン">
+            {chains.map((item) => (
+              <button type="button" key={item} aria-pressed={chain === item}
+                onClick={() => setChain(chain === item ? null : item)}>{item}</button>
+            ))}
           </div>
-        </div>
-        <Choices name="toilet" label="トイレ貸出" options={toiletStatuses} value={toilet} onChange={setToilet} />
+        )}
+        <input id="facility-name" ref={nameInput} className="text-input" required value={name}
+          aria-label="店名・施設名" placeholder="店名・施設名" onChange={(event) => setName(event.target.value)} />
+        <Choices<Status> name="toilet" label="トイレ貸出" options={toiletStatuses} value={toilet}
+          disabled={(status) => facility === "public_toilet" && blockedForPublic(status)}
+          onChange={(next) => {
+            setToilet(next);
+            if (next === "ng") setClean(null);
+          }} />
+        {original?.toilet_status === "conditional" && !toilet &&
+          <p className="field-help">旧評価は「条件付き」です。現在の貸出条件を選択してください。</p>}
         <Choices name="car" label="乗用車停車" options={carParking} value={car} onChange={setCar} />
         <Choices name="truck" label="トラック停車" options={truckParking} value={truck} onChange={setTruck} />
-        <Choices name="clean" label="清潔度" options={cleanliness} value={clean} onChange={setClean} />
+        <Choices name="clean" label="清潔度（設備状態）" disabled={() => toilet === "ng"} options={cleanliness} value={clean} onChange={setClean} />
         <div className="field">
           <label htmlFor="memo">一言メモ <span className="optional">任意</span></label>
           <input id="memo" className="text-input" value={memo} placeholder="例：レジでひと声かける"
@@ -184,8 +225,9 @@ export function Editor({ original, gps, onFix, onClose, onSave }: {
         </div>
         <div className="field" ref={positionPanel}>
           <div className="position-heading"><span><MapPin size={16} /> 登録位置</span>
-            <button type="button" className="button button--outline" onClick={refreshPosition} disabled={locating}>
-              <LocateFixed size={17} />{locating ? "取得中…" : "現在地を再取得"}
+            <button type="button" className="button button--outline" onClick={refreshPosition} disabled={locating || saving}>
+              {!original && <LocateFixed size={17} />}
+              {locating ? "取得中…" : original ? "📍 現在地にピンを移動" : "現在地を再取得"}
             </button>
           </div>
           <p className="field-help">{position ? "ピンをドラッグして位置を微調整できます。" : "地図をタップするか、現在地を取得してください。"}</p>

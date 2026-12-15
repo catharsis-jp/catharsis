@@ -57,3 +57,29 @@ export async function deleteToilet(id: string) {
   const { error } = await database().delete().eq("id", id).select("id").single();
   if (error) throw new Error(error.message);
 }
+
+// Latitude narrows the query even across the date line. Check the exact arc distance locally.
+export async function hasNearbyPin({ lat, lng, id }: Pick<Toilet, "lat" | "lng" | "id">) {
+  const radians = Math.PI / 180;
+  const angularRadius = 50 / 6371008.8;
+  const latitudeRange = angularRadius / radians;
+  const threshold = Math.sin(angularRadius / 2) ** 2;
+  let lastId: string | undefined;
+
+  while (true) {
+    const query = database().select("id,lat,lng").neq("id", id)
+      .gte("lat", lat - latitudeRange).lte("lat", lat + latitudeRange)
+      .order("id").limit(500);
+    if (lastId) query.gt("id", lastId);
+    const { data, error } = await query;
+    if (error) throw new Error(error.message);
+    if (!data.length) return false;
+    for (const pin of data) {
+      const distance = Math.sin((pin.lat - lat) * radians / 2) ** 2
+        + Math.cos(lat * radians) * Math.cos(pin.lat * radians)
+        * Math.sin((pin.lng - lng) * radians / 2) ** 2;
+      if (distance <= threshold + 1e-20) return true;
+    }
+    lastId = data[data.length - 1].id;
+  }
+}

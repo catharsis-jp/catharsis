@@ -121,25 +121,14 @@ button:disabled { opacity: .62; }
 }
 .map-legend span { display: inline-flex; align-items: center; gap: 4px; }
 .legend-dot { display: grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; color: #fff; font-size: 11px; font-style: normal; }
-.legend-ok, .pin--ok { background: #13804f; }
-.legend-conditional, .pin--conditional { background: #ffce48; color: #332900 !important; }
-.legend-ng, .pin--ng { background: #ba3044; }
-.legend-unknown, .pin--unknown { background: #626e76; }
-.facility-marker { display: grid; place-items: center; }
-.pin {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  margin-bottom: 5px;
-  border: 2px solid #fff;
-  border-radius: 50% 50% 50% 4px;
-  transform: rotate(-45deg);
-  box-shadow: 0 3px 8px #24393766;
-  color: white;
-}
-.pin b { transform: rotate(45deg); font-size: 18px; line-height: 1; font-weight: 850; }
-.pin--truck { background: #004638; border: 3px solid var(--accent); }
+.legend-ok { background: #22C55E; }
+.legend-no-ask { background: #EC4899; }
+.legend-conditional { background: #EAB308; }
+.legend-ng { background: #EF4444; }
+.legend-unknown { background: #9CA3AF; }
+.facility-marker svg { overflow: visible; filter: drop-shadow(0 2px 2px #142b314d); }
+.detail-heading { display: flex; align-items: baseline; gap: 8px; font-size: 14px; font-weight: 650; color: var(--muted); overflow-wrap: anywhere; }
+.rating-badge--no_ask { background: #fce7f3; color: #9d174d; }
 .map-actions {
   position: absolute;
   right: var(--right);
@@ -250,7 +239,7 @@ button:disabled { opacity: .62; }
 .rating-list dd { margin: 0; font-weight: 760; }
 .rating-badge { padding: 4px 8px; border-radius: 7px; }
 .rating-badge--ok { background: #ddf3e7; color: #065638; }
-.rating-badge--conditional { background: #fff0bb; color: #5d4700; }
+.rating-badge--time_limited, .rating-badge--conditional { background: #fff0bb; color: #5d4700; }
 .rating-badge--ng { background: #ffebed; color: #972439; }
 .rating-badge--unknown { background: #edf1f2; color: #46565e; }
 .detail-note { margin-top: 11px; }
@@ -264,16 +253,21 @@ button:disabled { opacity: .62; }
 .field > label, .field legend, .position-heading { font-size: 13px; font-weight: 820; }
 .field legend { margin-bottom: 5px; }
 .segments { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
-.segments--four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.segments:has(input[name="truck"]) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .segment { position: relative; display: flex; cursor: pointer; }
 .segment input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.segment span { display: grid; place-items: center; flex: 1; min-height: 44px; padding: 5px 3px; border: 1px solid var(--line); border-radius: 9px; text-align: center; font-size: 12px; font-weight: 740; line-height: 1.2; background: #f5f8f7; }
-.segment input:checked + span { background: #d9f5bd; border-color: #55983b; color: #174222; box-shadow: inset 0 0 0 1px #55983b; }
+.chains button, .segment span { display: grid; place-items: center; flex: 1; min-height: 44px; padding: 5px 3px; border: 1px solid var(--line); border-radius: 9px; text-align: center; font-size: 12px; font-weight: 740; line-height: 1.2; background: #f5f8f7; }
+.chains button[aria-pressed="true"], .segment input:checked + span { background: #d9f5bd; border-color: #55983b; color: #174222; box-shadow: inset 0 0 0 1px #55983b; }
 .segment input:focus-visible + span { outline: 3px solid #1877d8; outline-offset: 1px; }
 .text-input { width: 100%; min-height: 44px; padding: 7px 10px; border: 1px solid #a4b9b4; border-radius: 9px; font-size: 16px; }
 .text-input::placeholder { color: #677b80; }
-.name-chips { display: flex; gap: 4px; overflow-x: auto; padding: 2px 2px 5px; scrollbar-width: thin; scrollbar-color: #adc2bb transparent; }
-.chip { min-height: 44px; padding: 0 9px; flex: none; border: 1px solid var(--line); background: white; border-radius: 8px; font-size: 12px; font-weight: 700; }
+.segments:has(input[name="toilet"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.segment input:disabled { cursor: not-allowed; }
+.segment input:disabled + span { color: #899297; background: #edf0f1; border-color: #e2e6e8; }
+.chains button { line-break: strict; text-wrap: balance; }
+@media (max-width: 355px) {
+  .map-legend { grid-template-columns: 1fr; }
+}
 .optional, .field-help, .coordinates { color: var(--muted); font-size: 12px; }
 .position-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .position-heading > span { display: flex; align-items: center; gap: 4px; }

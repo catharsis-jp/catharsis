@@ -4,9 +4,15 @@ export const facilities = {
   public_toilet: "公衆便所",
 } as const;
 
+export const chains = [
+  "セブン-イレブン", "ファミリーマート", "ローソン",
+  "ミニストップ", "デイリーヤマザキ", "その他",
+] as const;
+
 export const toiletStatuses = {
   ok: "貸出OK",
-  conditional: "条件付き",
+  no_ask: "声かけ不要",
+  time_limited: "時間制限あり",
   ng: "貸出不可",
 } as const;
 
@@ -24,10 +30,14 @@ export const truckParking = {
 } as const;
 
 export const cleanliness = {
-  clean: "綺麗",
-  normal: "普通",
-  dirty: "汚い・注意",
+  clean: "きれい",
+  normal: "ふつう",
+  basic: "和式/最低限",
 } as const;
+
+export const statusLabels = { ...toiletStatuses, conditional: "条件付き（旧）" };
+export const equipmentLabels = { ...cleanliness, dirty: "汚い・注意（旧）" };
+export type Status = keyof typeof toiletStatuses;
 
 export const filters = {
   all: "すべて",
@@ -43,22 +53,27 @@ export type Toilet = {
   id: string;
   facility_type: keyof typeof facilities;
   name: string;
+  chain_name: string | null;
+  updated_by: string | null;
+  is_anchor: boolean | null;
   lat: number;
   lng: number;
-  toilet_status: keyof typeof toiletStatuses | null;
+  toilet_status: keyof typeof statusLabels | null;
   car_parking: keyof typeof carParking | null;
   truck_parking: keyof typeof truckParking | null;
-  cleanliness: keyof typeof cleanliness | null;
+  cleanliness: keyof typeof equipmentLabels | null;
   memo: string | null;
   is_surveyed: boolean;
   updated_at: string | null;
 };
 
 export type Survey = Toilet & {
-  toilet_status: NonNullable<Toilet["toilet_status"]>;
+  toilet_status: Status;
   car_parking: NonNullable<Toilet["car_parking"]>;
   truck_parking: NonNullable<Toilet["truck_parking"]>;
-  cleanliness: NonNullable<Toilet["cleanliness"]>;
+  cleanliness: keyof typeof cleanliness | null;
+  updated_by: "カタルシス";
+  is_anchor: true;
   is_surveyed: true;
   updated_at: string;
 };
@@ -74,7 +89,7 @@ export function canStopTruck(toilet: Toilet) {
 export function matchesFilter(toilet: Toilet, filter: Filter) {
   switch (filter) {
     case "all": return true;
-    case "ok": return toilet.is_surveyed && toilet.toilet_status === "ok";
+    case "ok": return toilet.is_surveyed && (toilet.toilet_status === "ok" || toilet.toilet_status === "no_ask");
     case "truck": return canStopTruck(toilet);
     case "unsurveyed": return !toilet.is_surveyed;
     default: return toilet.facility_type === filter;

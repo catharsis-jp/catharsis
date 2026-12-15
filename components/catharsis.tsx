@@ -5,7 +5,7 @@ import { AlertCircle, CarFront, Check, ClipboardPenLine, Crosshair, MapPin, Navi
 import { useEffect, useState, type ReactNode } from "react";
 import { deleteToilet, fetchToilets, saveToilet } from "../lib/supabase";
 import {
-  carParking, cleanliness, facilities, filters, getGps, matchesFilter, toiletStatuses, truckParking,
+  carParking, equipmentLabels, facilities, filters, getGps, matchesFilter, statusLabels, truckParking,
   type Coordinates, type Filter, type GpsFix, type Survey, type Toilet,
 } from "../lib/toilets";
 import { Editor } from "./editor";
@@ -27,6 +27,7 @@ function Detail({ toilet, onClose, onEdit, onDelete }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const status = toilet.is_surveyed ? toilet.toilet_status : null;
+  const chain = toilet.facility_type === "convenience" ? toilet.chain_name?.trim() : null;
   const date = toilet.updated_at ? new Intl.DateTimeFormat("ja-JP", {
     dateStyle: "medium",
     timeStyle: "short",
@@ -38,10 +39,12 @@ function Detail({ toilet, onClose, onEdit, onDelete }: {
   }
 
   const rows: { label: string; icon: ReactNode; value: string; tone?: string }[] = [
-    { label: "トイレ貸出", icon: <ToiletIcon size={19} />, value: rating(toiletStatuses, status), tone: status ?? "unknown" },
+    { label: "トイレ貸出", icon: <ToiletIcon size={19} />, value: rating(statusLabels, status), tone: status ?? "unknown" },
     { label: "乗用車停車", icon: <CarFront size={19} />, value: rating(carParking, toilet.car_parking) },
     { label: "トラック停車", icon: <Truck size={19} />, value: rating(truckParking, toilet.truck_parking) },
-    { label: "清潔度", icon: <Sparkles size={19} />, value: rating(cleanliness, toilet.cleanliness) },
+    ...(status === "ng" ? [] : [
+      { label: "清潔度", icon: <Sparkles size={19} />, value: rating(equipmentLabels, toilet.cleanliness) },
+    ]),
   ];
 
   async function remove() {
@@ -58,7 +61,12 @@ function Detail({ toilet, onClose, onEdit, onDelete }: {
 
   return (
     <Sheet key={confirming ? "confirm" : "detail"} title={confirming ? "この施設を削除しますか？" : toilet.name}
-      eyebrow={!confirming && <span className="facility-badge">{facilities[toilet.facility_type]}</span>}
+      eyebrow={!confirming && (
+        <div className="detail-heading">
+          <span className="facility-badge">{facilities[toilet.facility_type]}</span>
+          {chain && chain !== "その他" && <span>{chain}</span>}
+        </div>
+      )}
       onClose={confirming ? () => setConfirming(false) : onClose} busy={busy}
       footer={confirming ? (
         <div className="action-row">
@@ -193,6 +201,7 @@ export default function Catharsis() {
 
   async function remove(id: string) {
     await deleteToilet(id);
+    setEditor(null);
     setToilets((previous) => previous.filter((row) => row.id !== id));
     setSelectedId(null);
     setNotice("施設を削除しました。");
@@ -228,7 +237,8 @@ export default function Catharsis() {
       </div>
       <aside className="map-legend" aria-label="ピンの凡例">
         <span><i className="legend-dot legend-ok">✓</i>OK</span>
-        <span><i className="legend-dot legend-conditional">!</i>条件付き</span>
+        <span><i className="legend-dot legend-no-ask">✓</i>声かけ不要</span>
+        <span><i className="legend-dot legend-conditional">!</i>時間制限</span>
         <span><i className="legend-dot legend-ng">×</i>不可</span>
         <span><i className="legend-dot legend-unknown">?</i>未調査</span>
       </aside>
@@ -243,7 +253,7 @@ export default function Catharsis() {
         </button>
       </div>
       {editor && (
-        <Editor original={editor.original} gps={gps} onFix={setGps} onSave={save} onClose={() => setEditor(null)} />
+        <Editor original={editor.original} gps={gps} onFix={setGps} onSave={save} onDelete={remove} onClose={() => setEditor(null)} />
       )}
       {!editor && selected && (
         <Detail key={selected.id} toilet={selected} onClose={() => setSelectedId(null)}

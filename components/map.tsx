@@ -3,28 +3,27 @@
 import { useEffect } from "react";
 import { divIcon, type DragEndEvent, type Marker as LeafletMarker } from "leaflet";
 import { Circle, CircleMarker, MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
-import { canStopTruck, tokyo, toiletStatuses, type Coordinates, type GpsFix, type Toilet } from "../lib/toilets";
+import { pinSvg } from "../lib/pins";
+import { tokyo, statusLabels, type Coordinates, type GpsFix, type Toilet } from "../lib/toilets";
 
 const attribution = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 const tileUrl = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-const symbols = { ok: "✓", conditional: "!", ng: "×", unknown: "?" } as const;
 
-function markerIcon(status: keyof typeof symbols, truck = false) {
-  return divIcon({
+const iconCache = new Map<string, ReturnType<typeof divIcon>>();
+
+function markerIcon(pin?: Toilet) {
+  const html = pinSvg(pin);
+  const cached = iconCache.get(html);
+  if (cached) return cached;
+  const icon = divIcon({
     className: "facility-marker",
-    html: `<span aria-hidden="true" class="pin pin--${status}${truck ? " pin--truck" : ""}"><b>${symbols[status]}</b></span>`,
-    iconSize: [44, 44],
-    iconAnchor: [22, 39],
+    html,
+    iconSize: [48, 48],
+    iconAnchor: [21, 45],
   });
+  iconCache.set(html, icon);
+  return icon;
 }
-
-const icons = {
-  ok: markerIcon("ok"),
-  conditional: markerIcon("conditional"),
-  ng: markerIcon("ng"),
-  unknown: markerIcon("unknown"),
-  truck: markerIcon("ok", true),
-};
 
 export type MapFocus = Coordinates & { revision: number };
 
@@ -56,10 +55,10 @@ export function MainMap({ toilets, gps, focus, onSelect }: {
       )}
       {toilets.map((toilet) => {
         const status = toilet.is_surveyed ? toilet.toilet_status : null;
-        const icon = status === "ok" && canStopTruck(toilet) ? icons.truck : icons[status ?? "unknown"];
+        const icon = markerIcon(toilet);
         return (
-          <Marker key={toilet.id} position={toilet} icon={icon}
-            title={`${toilet.name} · ${status ? toiletStatuses[status] : "未調査"}`}
+          <Marker key={toilet.id + toilet.updated_at} position={toilet} icon={icon}
+            title={`${toilet.name} · ${status ? statusLabels[status] : "未調査"}`}
             alt={toilet.name}
             eventHandlers={{ click: () => onSelect(toilet.id) }}
           />
@@ -91,7 +90,7 @@ export function PositionMap({ position, focus, start, onChange }: {
       <Recenter focus={focus} />
       <PickPosition onChange={onChange} />
       {position && (
-        <Marker position={position} icon={icons.truck} draggable title="登録位置" alt="登録位置"
+        <Marker position={position} icon={markerIcon()} draggable title="登録位置" alt="登録位置"
           eventHandlers={{ dragend: onDragEnd }} />
       )}
     </MapContainer>
