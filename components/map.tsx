@@ -44,6 +44,9 @@ function TrackViewport() {
     const app = container.parentElement!;
     const visual = window.visualViewport;
     const standalone = window.matchMedia("(display-mode: standalone)");
+    const homeScreen = (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    const legacyMode = homeScreen && !standalone.matches;
+    if (legacyMode) document.documentElement.setAttribute("data-home-screen", "");
     let frame = 0;
     let settled = 0;
 
@@ -58,9 +61,10 @@ function TrackViewport() {
       const visibleHeight = Math.min(bounds.bottom, visibleBottom) - rect.top;
       const layoutBottom = Math.max(bounds.bottom, root.clientHeight, window.innerHeight);
       let target = layoutBottom;
-      const installed = standalone.matches || (navigator as Navigator & { standalone?: boolean }).standalone;
+      const installed = standalone.matches || homeScreen;
       if (installed && (!visual || visual.scale === 1)) {
-        target = Math.max(target, visibleBottom);
+        // The standalone 100vh root may extend below the fixed containing block.
+        target = Math.max(target, visibleBottom, root.getBoundingClientRect().bottom);
         // Some standalone layouts report a short viewport even after rotation.
         // Only accept a full-width, safe-area-sized discrepancy on the same screen.
         const style = getComputedStyle(app);
@@ -76,13 +80,15 @@ function TrackViewport() {
         }
       }
 
-      // Use the uncorrected UI bounds as the baseline so the observer cannot
-      // alternate between an extended height and the original short height.
-      const floor = Math.ceil(target - rect.top);
-      if (target <= bounds.bottom) {
+      // The map normally fills the app. Extend only the tiles, then drop the
+      // override as soon as the fixed viewport catches up with the document.
+      const previous = container.style.getPropertyValue("--tile-min-height");
+      const required = Math.ceil(target - rect.top);
+      const short = rect.bottom < target || (previous !== "" && bounds.bottom < target);
+      if (short && previous !== required + "px") {
+        container.style.setProperty("--tile-min-height", required + "px");
+      } else if (!short && previous) {
         container.style.removeProperty("--tile-min-height");
-      } else if (rect.bottom < target || container.style.getPropertyValue("--tile-min-height") !== "") {
-        container.style.setProperty("--tile-min-height", floor + "px");
       }
       container.style.setProperty("--credits-limit", Math.max(0, visibleHeight) + "px");
 
@@ -109,7 +115,11 @@ function TrackViewport() {
     visual?.addEventListener("resize", refresh);
     visual?.addEventListener("scroll", schedule);
     refresh();
+    // WebKit may expand the root after the first resize has already settled.
+    const launchCheck = window.setTimeout(schedule, 1100);
     return () => {
+      clearTimeout(launchCheck);
+      if (legacyMode) document.documentElement.removeAttribute("data-home-screen");
       observer.disconnect();
       for (const event of events) window.removeEventListener(event, refresh);
       document.removeEventListener("visibilitychange", refresh);
