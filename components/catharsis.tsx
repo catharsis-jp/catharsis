@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { AlertCircle, CarFront, Check, ClipboardPenLine, Crosshair, Navigation, Plus, RotateCw, Sparkles, Toilet as ToiletIcon, Trash2, Truck } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { deleteToilet, fetchToilets, saveToilet } from "../lib/supabase";
 import {
   carParking, equipmentLabels, facilities, normalizeCar, normalizeTruck, filters, getGps, matchesFilter, statusLabels, truckParking,
@@ -117,9 +117,31 @@ function Detail({ toilet, onClose, onEdit, onDelete }: {
   );
 }
 
+const facilityFilters: Filter[] = ["convenience", "public_toilet"];
+const surveyFilters: Filter[] = ["ok", "car", "truck"];
+
+function toggleFilter(current: Filter[], key: Filter): Filter[] {
+  if (key === "all") return [];
+  if (current.includes(key)) return current.filter((item) => item !== key);
+  // An unsurveyed location cannot meet a verified toilet or parking condition.
+  const compatible = current.filter((item) => {
+    if (key === "unsurveyed") return !surveyFilters.includes(item);
+    if (surveyFilters.includes(key)) return item !== "unsurveyed";
+    return true;
+  });
+  return [...compatible, key];
+}
+
+function matchesSelection(toilet: Toilet, active: Filter[]) {
+  const types = active.filter((key) => facilityFilters.includes(key));
+  if (types.length && !types.some((key) => matchesFilter(toilet, key))) return false;
+  return active.every((key) => facilityFilters.includes(key) || matchesFilter(toilet, key));
+}
+
 export default function Catharsis() {
   const [toilets, setToilets] = useState<Toilet[]>([]);
-  const [filter, setFilter] = useState<Filter>("all");
+  const [activeFilters, setActiveFilters] = useState<Filter[]>([]);
+  const [popup, setPopup] = useState<"filters" | "legend" | null>(null);
   const [gps, setGps] = useState<GpsFix | null>(null);
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const [locating, setLocating] = useState(true);
@@ -130,7 +152,10 @@ export default function Catharsis() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editor, setEditor] = useState<{ original: Toilet | null } | null>(null);
   const selected = toilets.find(({ id }) => id === selectedId);
-  const visible = toilets.filter((toilet) => matchesFilter(toilet, filter));
+  const visible = useMemo(
+    () => activeFilters.length ? toilets.filter((toilet) => matchesSelection(toilet, activeFilters)) : toilets,
+    [toilets, activeFilters],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -194,7 +219,7 @@ export default function Catharsis() {
   async function save(survey: Survey) {
     const row = await saveToilet(survey);
     setToilets((previous) => [...previous.filter(({ id }) => id !== row.id), row]);
-    if (!matchesFilter(row, filter)) setFilter("all");
+    if (!matchesSelection(row, activeFilters)) setActiveFilters([]);
     moveTo(row);
     setEditor(null);
     setSelectedId(row.id);
@@ -210,37 +235,71 @@ export default function Catharsis() {
   }
 
   return (
-    <main className="app">
+    <main className="app"
+      onPointerDownCapture={(event) => {
+        if (popup && !(event.target as Element).closest("[data-map-popup]")) setPopup(null);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && popup) {
+          document.getElementById(`${popup}-toggle`)?.focus();
+          setPopup(null);
+        }
+      }}>
       <MainMap toilets={visible} gps={gps} focus={focus} onSelect={setSelectedId} />
       <div className="map-header">
-        <nav className="filters" aria-label="地図の絞り込み">
-          {(Object.keys(filters) as Filter[]).map((key) => (
-            <button className="filter" type="button" key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>
-              {filter === key && <Check size={15} />}{filters[key]}
-            </button>
-          ))}
-        </nav>
-        <img className="map-logo" src="/icon-192.png" alt="かたるしす" width="40" height="40" />
-        <div className="map-feedback">
-          {loading ? <span className="map-count" role="status">施設を読み込み中…</span> : loadError ? (
-            <div className="load-error" role="alert">
-              <AlertCircle size={17} /><span>{loadError}</span>
-              <button className="icon-button" type="button" aria-label="読み込みを再試行" onClick={() => {
-                setLoadError("");
-                setLoading(true);
-                setFetchAttempt((attempt) => attempt + 1);
-              }}><RotateCw size={17} /></button>
-            </div>
-          ) : <span className="map-count" aria-live="polite">{visible.length} 件</span>}
-        </div>
+        <button type="button" className="map-logo cursor-pointer" aria-label="かたるしす コミュニティ・順位"
+          onClick={() => setNotice("コミュニティ・順位ページ（準備中）")}>
+          <img src="/icon-192.png" alt="" width="54" height="54" />
+        </button>
+        {!loadError && (
+          <span className="map-count" role="status" aria-label={loading ? "施設を読み込み中" : undefined}>
+            {loading ? "…" : `${visible.length}件`}
+          </span>
+        )}
       </div>
-      <aside className="map-legend" aria-label="ピンの凡例">
-        <span><i className="legend-dot legend-ok">✓</i>OK</span>
-        <span><i className="legend-dot legend-no-ask">✓</i>声かけ不要</span>
-        <span><i className="legend-dot legend-conditional">!</i>時間制限</span>
-        <span><i className="legend-dot legend-ng">×</i>不可</span>
-        <span><i className="legend-dot legend-unknown">?</i>未調査</span>
-      </aside>
+      {loadError && (
+        <div className="load-error" role="alert">
+          <AlertCircle size={17} /><span>{loadError}</span>
+          <button className="icon-button" type="button" aria-label="読み込みを再試行" onClick={() => {
+            setLoadError("");
+            setLoading(true);
+            setFetchAttempt((attempt) => attempt + 1);
+          }}><RotateCw size={17} /></button>
+        </div>
+      )}
+      <div className="legend-control" data-map-popup="">
+        <button id="legend-toggle" type="button" className="legend-toggle" aria-label="ピンの凡例"
+          aria-expanded={popup === "legend"} aria-controls="map-legend"
+          onClick={() => setPopup(popup === "legend" ? null : "legend")}>？</button>
+        <aside id="map-legend" className="map-legend" aria-label="ピンの凡例" hidden={popup !== "legend"}>
+          <span><i className="legend-dot legend-ok">✓</i>貸出OK</span>
+          <span><i className="legend-dot legend-no-ask">✓</i>声かけ不要</span>
+          <span><i className="legend-dot legend-conditional">!</i>時間制限あり</span>
+          <span><i className="legend-dot legend-ng">×</i>貸出不可</span>
+          <span><i className="legend-dot legend-unknown">?</i>未調査</span>
+        </aside>
+      </div>
+      <div className="filter-control" data-map-popup="">
+        <button id="filters-toggle" type="button" className="filter-toggle"
+          aria-expanded={popup === "filters"} aria-controls="map-filters"
+          data-active={activeFilters.length > 0}
+          onClick={() => setPopup(popup === "filters" ? null : "filters")}>
+          絞り込み
+          {activeFilters.length > 0 && <span className="filter-count">{activeFilters.length}</span>}
+          <span aria-hidden="true" className="filter-arrow">{popup === "filters" ? "▼" : "▲"}</span>
+        </button>
+        <nav id="map-filters" className="filters" aria-label="地図の絞り込み" hidden={popup !== "filters"}>
+          {(Object.keys(filters) as Filter[]).map((key) => {
+            const pressed = key === "all" ? activeFilters.length === 0 : activeFilters.includes(key);
+            return (
+              <button className="filter" type="button" key={key} aria-pressed={pressed}
+                onClick={() => setActiveFilters((current) => toggleFilter(current, key))}>
+                {filters[key]}{pressed && <Check size={16} aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
       <div className="map-actions">
         {notice && <p className="map-notice" role="status">{notice}</p>}
         <button className="icon-button locate-button" type="button" onClick={() => void locate()}

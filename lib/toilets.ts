@@ -78,7 +78,8 @@ export type Status = keyof typeof toiletStatuses;
 export const filters = {
   all: "すべて",
   ok: "トイレOKのみ",
-  truck: "トラックP・路肩余裕あり",
+  car: "乗用車P・路肩",
+  truck: "トラックP・路肩",
   convenience: "コンビニ",
   public_toilet: "公衆便所",
   unsurveyed: "未調査のみ",
@@ -118,8 +119,8 @@ export type Coordinates = { lat: number; lng: number };
 export type GpsFix = Coordinates & { accuracy: number };
 export const tokyo = { lat: 35.686, lng: 139.658 };
 
-function hasTruckSpace(toilet: Toilet) {
-  const parking = normalizeTruck(toilet.truck_parking);
+function hasParkingSpace(toilet: Toilet, filter: "car" | "truck") {
+  const parking = filter === "car" ? normalizeCar(toilet.car_parking) : normalizeTruck(toilet.truck_parking);
   return toilet.is_surveyed && parking !== null && parking !== "difficult";
 }
 
@@ -127,7 +128,8 @@ export function matchesFilter(toilet: Toilet, filter: Filter) {
   switch (filter) {
     case "all": return true;
     case "ok": return toilet.is_surveyed && (toilet.toilet_status === "ok" || toilet.toilet_status === "no_ask");
-    case "truck": return hasTruckSpace(toilet);
+    case "car":
+    case "truck": return hasParkingSpace(toilet, filter);
     case "unsurveyed": return !toilet.is_surveyed;
     default: return toilet.facility_type === filter;
   }

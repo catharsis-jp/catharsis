@@ -37,6 +37,16 @@ function Recenter({ focus }: { focus: MapFocus | null }) {
   return null;
 }
 
+function TrackViewport() {
+  const map = useMap();
+  useEffect(() => {
+    const observer = new ResizeObserver(() => map.invalidateSize({ animate: false }));
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [map]);
+  return null;
+}
+
 export function MainMap({ toilets, gps, focus, onSelect }: {
   toilets: Toilet[];
   gps: GpsFix | null;
@@ -46,6 +56,7 @@ export function MainMap({ toilets, gps, focus, onSelect }: {
   return (
     <MapContainer className="main-map" center={gps ?? tokyo} zoom={13} zoomControl={false} maxZoom={19}>
       <TileLayer attribution={attribution} url={tileUrl} maxZoom={19} />
+      <TrackViewport />
       <Recenter focus={focus} />
       {gps && (
         <>
