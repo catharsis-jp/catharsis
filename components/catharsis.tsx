@@ -270,13 +270,13 @@ export default function Catharsis() {
       <div className="legend-control" data-map-popup="">
         <button id="legend-toggle" type="button" className="legend-toggle" aria-label="ピンの凡例"
           aria-expanded={popup === "legend"} aria-controls="map-legend"
-          onClick={() => setPopup(popup === "legend" ? null : "legend")}>？</button>
+          onClick={() => setPopup(popup === "legend" ? null : "legend")}>凡例</button>
         <aside id="map-legend" className="map-legend" aria-label="ピンの凡例" hidden={popup !== "legend"}>
-          <span><i className="legend-dot legend-ok">✓</i>貸出OK</span>
-          <span><i className="legend-dot legend-no-ask">✓</i>声かけ不要</span>
-          <span><i className="legend-dot legend-conditional">!</i>時間制限あり</span>
-          <span><i className="legend-dot legend-ng">×</i>貸出不可</span>
-          <span><i className="legend-dot legend-unknown">?</i>未調査</span>
+          <span><i aria-hidden="true" className="legend-dot legend-ok">✓</i>OK</span>
+          <span><i aria-hidden="true" className="legend-dot legend-no-ask">✓</i>声かけ不要</span>
+          <span><i aria-hidden="true" className="legend-dot legend-conditional">!</i>時間制限</span>
+          <span><i aria-hidden="true" className="legend-dot legend-ng">×</i>不可</span>
+          <span><i aria-hidden="true" className="legend-dot legend-unknown">?</i>未調査</span>
         </aside>
       </div>
       <div className="filter-control" data-map-popup="">
