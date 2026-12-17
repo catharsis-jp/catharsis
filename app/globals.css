@@ -18,6 +18,7 @@
 }
 
 html, body {
+  width: 100%;
   height: 100%;
   margin: 0;
   padding: 0;
@@ -31,30 +32,61 @@ button:disabled { opacity: .62; }
 .app {
   --map-top: calc(var(--safe-top) + 12px);
   --map-bottom: calc(16px + var(--safe-bottom));
-  overflow: hidden;
-}
-.app, .main-map {
   position: fixed;
   inset: 0;
-  width: 100vw;
+  width: 100%;
   height: 100%;
+  height: 100dvh;
   margin: 0;
   padding: 0;
+  overflow: visible;
+}
+.main-map, .map-ui {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.main-map {
+  z-index: 0;
+  background: #e6efeb;
+  min-height: var(--tile-min-height, 0px);
 }
 @media (display-mode: standalone) {
-  .app, .main-map { height: 100lvh; }
+  .main-map { height: max(100%, 100lvh); }
 }
-.main-map { z-index: 0; background: #e6efeb; }
+.map-ui {
+  z-index: 1;
+  pointer-events: none;
+}
+.map-ui .filter-control, .map-ui .load-error { pointer-events: auto; }
 .leaflet-container { font-family: inherit; }
+/* Keep native controls within the visible area when only tiles extend farther. */
+.main-map .leaflet-control-container {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100%;
+  max-height: var(--credits-limit, 100dvh);
+  z-index: 1100;
+  pointer-events: none;
+}
 .main-map .leaflet-bottom.leaflet-right {
-  bottom: 4px;
-  right: max(6px, env(safe-area-inset-right, 0px));
+  position: absolute;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  bottom: calc(2px + var(--safe-bottom));
+  z-index: 1100;
+  width: max-content;
 }
 .main-map .leaflet-control-attribution {
+  float: none;
+  pointer-events: auto;
+  z-index: 1100;
   margin: 0;
   padding: 0 3px;
   border-radius: 3px;
-  background: rgb(255 255 255 / 68%);
+  background: rgb(255 255 255 / 82%);
   font-size: 9px;
   line-height: 11px;
   white-space: nowrap;
@@ -134,21 +166,23 @@ button:disabled { opacity: .62; }
   overscroll-behavior: contain;
 }
 .map-legend:not([hidden]) {
-  display: flex;
-  flex-wrap: wrap;
-  align-content: center;
-  justify-content: center;
-  gap: 4px 8px;
-  min-width: 0;
-  min-height: 42px;
-  padding: 6px 9px;
+  display: grid;
+  gap: 4px;
+  padding: 6px 8px;
   border-radius: 14px;
   font-size: 12px;
   font-weight: 700;
   line-height: 16px;
   pointer-events: auto;
+  -webkit-text-size-adjust: 100%;
 }
-.map-legend span {
+.legend-row {
+  display: flex;
+  flex-flow: row nowrap;
+  justify-content: center;
+  gap: 8px;
+}
+.legend-row span {
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -165,10 +199,18 @@ button:disabled { opacity: .62; }
   font-style: normal;
   font-weight: 800;
 }
-@media (max-width: 375px) {
-  .map-legend:not([hidden]) { column-gap: 4px; padding-inline: 4px; font-size: 11px; }
-  .map-legend span { gap: 2px; }
+@media (max-width: 409px) {
+  .map-legend:not([hidden]) { padding-inline: 5px; font-size: 11px; }
+  .legend-row { gap: 5px; }
+  .legend-row span { gap: 2px; }
   .legend-dot { width: 14px; height: 14px; font-size: 11px; }
+}
+@media (max-width: 365px) {
+  .legend-control { gap: 4px; left: calc(var(--left) + 58px); }
+  .legend-toggle { flex-basis: 46px; }
+  .map-legend:not([hidden]) { padding-inline: 3px; font-size: 10px; }
+  .legend-row { gap: 3px; }
+  .legend-dot { width: 12px; height: 12px; font-size: 10px; }
 }
 .legend-ok { background: #22C55E; }
 .legend-no-ask { background: #0077B6; }

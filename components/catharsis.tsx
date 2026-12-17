@@ -246,69 +246,75 @@ export default function Catharsis() {
         }
       }}>
       <MainMap toilets={visible} gps={gps} focus={focus} onSelect={setSelectedId} />
-      <div className="map-header">
-        <button type="button" className="map-logo cursor-pointer" aria-label="かたるしす コミュニティ・順位"
-          onClick={() => setNotice("コミュニティ・順位ページ（準備中）")}>
-          <img src="/icon-192.png" alt="" width="54" height="54" />
-        </button>
-        {!loadError && (
-          <span className="map-count" role="status" aria-label={loading ? "施設を読み込み中" : undefined}>
-            {loading ? "…" : `${visible.length}件`}
-          </span>
-        )}
-      </div>
-      {loadError && (
-        <div className="load-error" role="alert">
-          <AlertCircle size={17} /><span>{loadError}</span>
-          <button className="icon-button" type="button" aria-label="読み込みを再試行" onClick={() => {
-            setLoadError("");
-            setLoading(true);
-            setFetchAttempt((attempt) => attempt + 1);
-          }}><RotateCw size={17} /></button>
+      <div className="map-ui">
+        <div className="map-header">
+          <button type="button" className="map-logo cursor-pointer" aria-label="かたるしす コミュニティ・順位"
+            onClick={() => setNotice("コミュニティ・順位ページ（準備中）")}>
+            <img src="/icon-192.png" alt="" width="54" height="54" />
+          </button>
+          {!loadError && (
+            <span className="map-count" role="status" aria-label={loading ? "施設を読み込み中" : undefined}>
+              {loading ? "…" : `${visible.length}件`}
+            </span>
+          )}
         </div>
-      )}
-      <div className="legend-control" data-map-popup="">
-        <button id="legend-toggle" type="button" className="legend-toggle" aria-label="ピンの凡例"
-          aria-expanded={popup === "legend"} aria-controls="map-legend"
-          onClick={() => setPopup(popup === "legend" ? null : "legend")}>凡例</button>
-        <aside id="map-legend" className="map-legend" aria-label="ピンの凡例" hidden={popup !== "legend"}>
-          <span><i aria-hidden="true" className="legend-dot legend-ok">✓</i>OK</span>
-          <span><i aria-hidden="true" className="legend-dot legend-no-ask">✓</i>声かけ不要</span>
-          <span><i aria-hidden="true" className="legend-dot legend-conditional">!</i>時間制限</span>
-          <span><i aria-hidden="true" className="legend-dot legend-ng">×</i>不可</span>
-          <span><i aria-hidden="true" className="legend-dot legend-unknown">?</i>未調査</span>
-        </aside>
-      </div>
-      <div className="filter-control" data-map-popup="">
-        <button id="filters-toggle" type="button" className="filter-toggle"
-          aria-expanded={popup === "filters"} aria-controls="map-filters"
-          data-active={activeFilters.length > 0}
-          onClick={() => setPopup(popup === "filters" ? null : "filters")}>
-          絞り込み
-          {activeFilters.length > 0 && <span className="filter-count">{activeFilters.length}</span>}
-          <span aria-hidden="true" className="filter-arrow">{popup === "filters" ? "▼" : "▲"}</span>
-        </button>
-        <nav id="map-filters" className="filters" aria-label="地図の絞り込み" hidden={popup !== "filters"}>
-          {(Object.keys(filters) as Filter[]).map((key) => {
-            const pressed = key === "all" ? activeFilters.length === 0 : activeFilters.includes(key);
-            return (
-              <button className="filter" type="button" key={key} aria-pressed={pressed}
-                onClick={() => setActiveFilters((current) => toggleFilter(current, key))}>
-                {filters[key]}{pressed && <Check size={16} aria-hidden="true" />}
-              </button>
-            );
-          })}
-        </nav>
-      </div>
-      <div className="map-actions">
-        {notice && <p className="map-notice" role="status">{notice}</p>}
-        <button className="icon-button locate-button" type="button" onClick={() => void locate()}
-          aria-label="現在地へ戻る" title="現在地へ戻る" disabled={locating}>
-          <Crosshair size={23} className={locating ? "animate-pulse" : undefined} />
-        </button>
-        <button className="button register-button" type="button" disabled={loading} onClick={() => setEditor({ original: null })}>
-          <Plus size={23} />現場登録
-        </button>
+        {loadError && (
+          <div className="load-error" role="alert">
+            <AlertCircle size={17} /><span>{loadError}</span>
+            <button className="icon-button" type="button" aria-label="読み込みを再試行" onClick={() => {
+              setLoadError("");
+              setLoading(true);
+              setFetchAttempt((attempt) => attempt + 1);
+            }}><RotateCw size={17} /></button>
+          </div>
+        )}
+        <div className="legend-control" data-map-popup="">
+          <button id="legend-toggle" type="button" className="legend-toggle" aria-label="ピンの凡例"
+            aria-expanded={popup === "legend"} aria-controls="map-legend"
+            onClick={() => setPopup(popup === "legend" ? null : "legend")}>凡例</button>
+          <aside id="map-legend" className="map-legend" aria-label="ピンの凡例" hidden={popup !== "legend"}>
+            <div className="legend-row">
+              <span><i aria-hidden="true" className="legend-dot legend-ok">✓</i>貸出OK</span>
+              <span><i aria-hidden="true" className="legend-dot legend-no-ask">✓</i>声かけ不要</span>
+              <span><i aria-hidden="true" className="legend-dot legend-conditional">!</i>時間制限</span>
+            </div>
+            <div className="legend-row">
+              <span><i aria-hidden="true" className="legend-dot legend-ng">×</i>貸出不可</span>
+              <span><i aria-hidden="true" className="legend-dot legend-unknown">?</i>未調査</span>
+            </div>
+          </aside>
+        </div>
+        <div className="filter-control" data-map-popup="">
+          <button id="filters-toggle" type="button" className="filter-toggle"
+            aria-expanded={popup === "filters"} aria-controls="map-filters"
+            data-active={activeFilters.length > 0}
+            onClick={() => setPopup(popup === "filters" ? null : "filters")}>
+            絞り込み
+            {activeFilters.length > 0 && <span className="filter-count">{activeFilters.length}</span>}
+            <span aria-hidden="true" className="filter-arrow">{popup === "filters" ? "▼" : "▲"}</span>
+          </button>
+          <nav id="map-filters" className="filters" aria-label="地図の絞り込み" hidden={popup !== "filters"}>
+            {(Object.keys(filters) as Filter[]).map((key) => {
+              const pressed = key === "all" ? activeFilters.length === 0 : activeFilters.includes(key);
+              return (
+                <button className="filter" type="button" key={key} aria-pressed={pressed}
+                  onClick={() => setActiveFilters((current) => toggleFilter(current, key))}>
+                  {filters[key]}{pressed && <Check size={16} aria-hidden="true" />}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+        <div className="map-actions">
+          {notice && <p className="map-notice" role="status">{notice}</p>}
+          <button className="icon-button locate-button" type="button" onClick={() => void locate()}
+            aria-label="現在地へ戻る" title="現在地へ戻る" disabled={locating}>
+            <Crosshair size={23} className={locating ? "animate-pulse" : undefined} />
+          </button>
+          <button className="button register-button" type="button" disabled={loading} onClick={() => setEditor({ original: null })}>
+            <Plus size={23} />現場登録
+          </button>
+        </div>
       </div>
       {editor && (
         <Editor original={editor.original} gps={gps} onFix={setGps} onSave={save} onDelete={remove} onClose={() => setEditor(null)} />

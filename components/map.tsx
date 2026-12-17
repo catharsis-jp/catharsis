@@ -40,9 +40,86 @@ function Recenter({ focus }: { focus: MapFocus | null }) {
 function TrackViewport() {
   const map = useMap();
   useEffect(() => {
-    const observer = new ResizeObserver(() => map.invalidateSize({ animate: false }));
-    observer.observe(map.getContainer());
-    return () => observer.disconnect();
+    const container = map.getContainer();
+    const app = container.parentElement!;
+    const visual = window.visualViewport;
+    const standalone = window.matchMedia("(display-mode: standalone)");
+    let frame = 0;
+    let settled = 0;
+
+    function measure() {
+      frame = 0;
+      const root = document.documentElement;
+      const rect = container.getBoundingClientRect();
+      const bounds = app.getBoundingClientRect();
+      if (!bounds.height || !rect.width) return;
+
+      const visibleBottom = visual ? visual.height + visual.offsetTop : window.innerHeight;
+      const visibleHeight = Math.min(bounds.bottom, visibleBottom) - rect.top;
+      const layoutBottom = Math.max(bounds.bottom, root.clientHeight, window.innerHeight);
+      let target = layoutBottom;
+      const installed = standalone.matches || (navigator as Navigator & { standalone?: boolean }).standalone;
+      if (installed && (!visual || visual.scale === 1)) {
+        target = Math.max(target, visibleBottom);
+        // Some standalone layouts report a short viewport even after rotation.
+        // Only accept a full-width, safe-area-sized discrepancy on the same screen.
+        const style = getComputedStyle(app);
+        const top = parseFloat(style.getPropertyValue("--safe-top")) || 0;
+        const bottom = parseFloat(style.getPropertyValue("--safe-bottom")) || 0;
+        const screen = window.screen;
+        const width = Math.round(bounds.width);
+        const screenBottom = width === screen.width ? screen.height :
+          width === screen.height ? screen.width : 0;
+        const gap = screenBottom - target;
+        if (gap > 0 && gap <= top + bottom && visibleBottom >= layoutBottom - top - bottom) {
+          target = screenBottom;
+        }
+      }
+
+      // Use the uncorrected UI bounds as the baseline so the observer cannot
+      // alternate between an extended height and the original short height.
+      const floor = Math.ceil(target - rect.top);
+      if (target <= bounds.bottom) {
+        container.style.removeProperty("--tile-min-height");
+      } else if (rect.bottom < target || container.style.getPropertyValue("--tile-min-height") !== "") {
+        container.style.setProperty("--tile-min-height", floor + "px");
+      }
+      container.style.setProperty("--credits-limit", Math.max(0, visibleHeight) + "px");
+
+      const size = map.getSize();
+      if (size.x !== container.clientWidth || size.y !== container.clientHeight) {
+        map.invalidateSize({ animate: false, debounceMoveend: true });
+      }
+    }
+
+    function schedule() {
+      if (!frame) frame = requestAnimationFrame(measure);
+    }
+    function refresh() {
+      schedule();
+      clearTimeout(settled);
+      settled = window.setTimeout(schedule, 300);
+    }
+    const observer = new ResizeObserver(schedule);
+    observer.observe(app);
+    observer.observe(container);
+    const events = ["resize", "orientationchange", "pageshow", "focusout"];
+    for (const event of events) window.addEventListener(event, refresh);
+    document.addEventListener("visibilitychange", refresh);
+    visual?.addEventListener("resize", refresh);
+    visual?.addEventListener("scroll", schedule);
+    refresh();
+    return () => {
+      observer.disconnect();
+      for (const event of events) window.removeEventListener(event, refresh);
+      document.removeEventListener("visibilitychange", refresh);
+      visual?.removeEventListener("resize", refresh);
+      visual?.removeEventListener("scroll", schedule);
+      cancelAnimationFrame(frame);
+      clearTimeout(settled);
+      container.style.removeProperty("--tile-min-height");
+      container.style.removeProperty("--credits-limit");
+    };
   }, [map]);
   return null;
 }
@@ -54,7 +131,7 @@ export function MainMap({ toilets, gps, focus, onSelect }: {
   onSelect: (id: string) => void;
 }) {
   return (
-    <MapContainer className="main-map" center={gps ?? tokyo} zoom={13} zoomControl={false} maxZoom={19}>
+    <MapContainer className="main-map" trackResize={false} center={gps ?? tokyo} zoom={13} zoomControl={false} maxZoom={19}>
       <TileLayer attribution={attribution} url={tileUrl} maxZoom={19} />
       <TrackViewport />
       <Recenter focus={focus} />
