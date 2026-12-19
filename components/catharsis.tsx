@@ -5,7 +5,7 @@ import { AlertCircle, CarFront, Check, ClipboardPenLine, Crosshair, Navigation, 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { deleteToilet, fetchToilets, saveToilet } from "../lib/supabase";
 import {
-  carParking, equipmentLabels, facilities, normalizeCar, normalizeTruck, filters, getGps, matchesFilter, statusLabels, truckParking,
+  carParking, equipmentLabels, facilities, normalizeCar, normalizeTruck, filters, getGps, gpsWarning, vehicleLabels, matchesFilter, statusLabels, truckParking,
   type Coordinates, type Filter, type GpsFix, type Survey, type Toilet,
 } from "../lib/toilets";
 import { Editor } from "./editor";
@@ -42,8 +42,8 @@ function Detail({ toilet, onClose, onEdit, onDelete }: {
   const truck = normalizeTruck(toilet.truck_parking);
   const rows: { label: string; icon: ReactNode; value: string; tone?: string }[] = [
     { label: "トイレ貸出", icon: <ToiletIcon size={19} />, value: rating(statusLabels, status), tone: status ?? "unknown" },
-    { label: "乗用車の駐車環境", icon: <CarFront size={19} />, value: toilet.is_surveyed && toilet.car_parking && !car ? "要確認" : rating(carParking, car) },
-    { label: "トラックの駐車環境", icon: <Truck size={19} />, value: toilet.is_surveyed && toilet.truck_parking && !truck ? "要確認" : rating(truckParking, truck) },
+    { label: vehicleLabels.car, icon: <CarFront size={19} />, value: toilet.is_surveyed && toilet.car_parking && !car ? "要確認" : rating(carParking, car) },
+    { label: vehicleLabels.truck, icon: <Truck size={19} />, value: toilet.is_surveyed && toilet.truck_parking && !truck ? "要確認" : rating(truckParking, truck) },
     ...(status === "ng" ? [] : [
       { label: "清潔度", icon: <Sparkles size={19} />, value: rating(equipmentLabels, toilet.cleanliness) },
     ]),
@@ -176,6 +176,8 @@ export default function Catharsis() {
       (fix) => {
         if (!active) return;
         setGps(fix);
+        const warning = gpsWarning(fix);
+        if (warning) setNotice(warning);
         setFocus((previous) => previous ?? { lat: fix.lat, lng: fix.lng, revision: 1 });
       },
       (cause: Error) => { if (active) setNotice(cause.message); },
@@ -204,10 +206,10 @@ export default function Catharsis() {
   async function locate() {
     setLocating(true);
     setNotice("");
-    if (gps) moveTo(gps);
     try {
-      const fix = await getGps(true);
+      const fix = await getGps();
       setGps(fix);
+      setNotice(gpsWarning(fix));
       moveTo(fix);
     } catch (cause) {
       setNotice(cause instanceof Error ? cause.message : "現在地を取得できませんでした。");
@@ -276,7 +278,7 @@ export default function Catharsis() {
             <div className="legend-row">
               <span><i aria-hidden="true" className="legend-dot legend-ok">✓</i>貸出OK</span>
               <span><i aria-hidden="true" className="legend-dot legend-no-ask">✓</i>声かけ不要</span>
-              <span><i aria-hidden="true" className="legend-dot legend-conditional">!</i>時間制限</span>
+              <span><i aria-hidden="true" className="legend-dot legend-conditional">!</i>注意あり</span>
             </div>
             <div className="legend-row">
               <span><i aria-hidden="true" className="legend-dot legend-ng">×</i>貸出不可</span>

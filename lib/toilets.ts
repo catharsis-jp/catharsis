@@ -12,8 +12,13 @@ export const chains = [
 export const toiletStatuses = {
   ok: "貸出OK",
   no_ask: "声かけ不要",
-  time_limited: "時間制限あり",
+  time_limited: "注意あり／時間制限",
   ng: "貸出不可",
+} as const;
+
+export const vehicleLabels = {
+  car: "乗用車・2t（標準）",
+  truck: "中型・大型トラック（4t〜）",
 } as const;
 
 export const carParking = {
@@ -78,8 +83,8 @@ export type Status = keyof typeof toiletStatuses;
 export const filters = {
   all: "すべて",
   ok: "トイレOKのみ",
-  car: "乗用車P・路肩",
-  truck: "トラックP・路肩",
+  car: "乗用車・2t標準 P・路肩",
+  truck: "4t以上 P・路肩",
   convenience: "コンビニ",
   public_toilet: "公衆便所",
   unsurveyed: "未調査のみ",
@@ -135,7 +140,13 @@ export function matchesFilter(toilet: Toilet, filter: Filter) {
   }
 }
 
-export function getGps(fresh = false): Promise<GpsFix> {
+export function gpsWarning(fix: GpsFix) {
+  return fix.accuracy > 150
+    ? `GPS精度が低めです（約${Math.round(fix.accuracy)}m）。地図で位置を確認してください。`
+    : "";
+}
+
+export function getGps(): Promise<GpsFix> {
   return new Promise((resolve, reject) => {
     if (!window.isSecureContext || !navigator.geolocation) {
       reject(new Error("位置情報にはHTTPSまたはlocalhostが必要です。"));
@@ -147,7 +158,7 @@ export function getGps(fresh = false): Promise<GpsFix> {
       ({ code }) => reject(new Error(code === 1
         ? "ブラウザの設定で位置情報を許可してください。"
         : "現在地を取得できませんでした。もう一度お試しください。")),
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: fresh ? 0 : 30000 },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
     );
   });
 }

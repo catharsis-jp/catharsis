@@ -4,8 +4,8 @@ import dynamic from "next/dynamic";
 import { LocateFixed, MapPin, Save } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
-  carParking, chains, cleanliness, facilities, normalizeCar, normalizeTruck, getGps, tokyo, toiletStatuses, truckParking,
-  type Coordinates, type Status, type Survey, type Toilet,
+  carParking, chains, cleanliness, facilities, normalizeCar, normalizeTruck, getGps, gpsWarning, vehicleLabels, tokyo, toiletStatuses, truckParking,
+  type Coordinates, type GpsFix, type Status, type Survey, type Toilet,
 } from "../lib/toilets";
 import { hasNearbyPin } from "../lib/supabase";
 import type { MapFocus } from "./map";
@@ -55,8 +55,8 @@ function Choices<K extends string>({ name, label, options, value, onChange, disa
 
 export function Editor({ original, gps, onFix, onClose, onSave, onDelete }: {
   original: Toilet | null;
-  gps: Coordinates | null;
-  onFix: (fix: Awaited<ReturnType<typeof getGps>>) => void;
+  gps: GpsFix | null;
+  onFix: (fix: GpsFix) => void;
   onClose: () => void;
   onDelete: (id: string) => Promise<void>;
   onSave: (survey: Survey) => Promise<void>;
@@ -74,11 +74,14 @@ export function Editor({ original, gps, onFix, onClose, onSave, onDelete }: {
     original?.toilet_status === "ng" || original?.cleanliness === "dirty" ? null : original?.cleanliness ?? null,
   );
   const [memo, setMemo] = useState(original?.memo ?? "");
+  const [moving, setMoving] = useState(false);
+  const [accuracyNote, setAccuracyNote] = useState("");
   const [locating, setLocating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [locationError, setLocationError] = useState("");
   const [error, setError] = useState("");
   const pendingSave = useRef(false);
+  const manualRevision = useRef(0);
   const manualPosition = useRef(Boolean(original));
   const id = useRef(original?.id);
   const nameInput = useRef<HTMLInputElement>(null);
@@ -87,22 +90,27 @@ export function Editor({ original, gps, onFix, onClose, onSave, onDelete }: {
   useEffect(() => {
     if (gps && !manualPosition.current) {
       setPosition(gps);
+      setAccuracyNote(gpsWarning(gps));
       setFocus((previous) => ({ ...gps, revision: (previous?.revision ?? 0) + 1 }));
     }
   }, [gps]);
 
   function changePosition(next: Coordinates) {
     manualPosition.current = true;
+    setAccuracyNote("");
     setPosition(next);
     setLocationError("");
   }
 
   async function refreshPosition() {
+    const revision = manualRevision.current;
     setLocating(true);
     setLocationError("");
     try {
-      const next = await getGps(true);
+      const next = await getGps();
+      if (revision !== manualRevision.current) return;
       changePosition(next);
+      setAccuracyNote(gpsWarning(next));
       setFocus((previous) => ({ ...next, revision: (previous?.revision ?? 0) + 1 }));
       onFix(next);
     } catch (cause) {
@@ -129,14 +137,14 @@ export function Editor({ original, gps, onFix, onClose, onSave, onDelete }: {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pendingSave.current || locating) return;
+    if (pendingSave.current || locating || moving) return;
     if (!name.trim()) {
       setError("店名・施設名を入力してください。");
       nameInput.current?.focus();
       return;
     }
     if (!position) {
-      setLocationError("GPSを再取得するか、地図をタップして登録位置を指定してください。");
+      setLocationError("現在地を取得するか、地図を動かして登録位置を指定してください。");
       positionPanel.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
       return;
     }
@@ -182,7 +190,7 @@ export function Editor({ original, gps, onFix, onClose, onSave, onDelete }: {
       footer={
         <>
           {error && <p className="form-error" role="alert">{error}</p>}
-          <button className="button button--primary w-full" form="survey-form" type="submit" disabled={saving || locating}>
+          <button className="button button--primary w-full" form="survey-form" type="submit" disabled={saving || locating || moving}>
             <Save size={19} />{saving ? "保存中…" : "保存して完了"}
           </button>
           {original && (
@@ -215,10 +223,10 @@ export function Editor({ original, gps, onFix, onClose, onSave, onDelete }: {
           }} />
         {original?.toilet_status === "conditional" && !toilet &&
           <p className="field-help">旧評価は「条件付き」です。現在の貸出条件を選択してください。</p>}
-        <Choices name="car" label="乗用車の駐車環境" options={carParking} value={car} onChange={setCar} />
-        <Choices name="truck" label="トラックの駐車環境" options={truckParking} value={truck} onChange={setTruck} />
+        <Choices name="car" label={vehicleLabels.car} options={carParking} value={car} onChange={setCar} />
+        <Choices name="truck" label={vehicleLabels.truck} options={truckParking} value={truck} onChange={setTruck} />
         {original?.truck_parking && !truck && (
-          <p className="field-help">旧データの駐車環境は要確認です。トラックの項目を選択してください。</p>
+          <p className="field-help">旧データの駐車環境は要確認です。4t以上の項目を選択してください。</p>
         )}
         <Choices name="clean" label="清潔度（設備状態）" disabled={() => toilet === "ng"} options={cleanliness} value={clean} onChange={setClean} />
         <div className="field">
@@ -228,14 +236,22 @@ export function Editor({ original, gps, onFix, onClose, onSave, onDelete }: {
         </div>
         <div className="field" ref={positionPanel}>
           <div className="position-heading"><span><MapPin size={16} /> 登録位置</span>
-            <button type="button" className="button button--outline" onClick={refreshPosition} disabled={locating || saving}>
+            <button type="button" className="button button--outline" onClick={refreshPosition} disabled={locating || saving || moving}>
               {!original && <LocateFixed size={17} />}
               {locating ? "取得中…" : original ? "📍 現在地にピンを移動" : "現在地を再取得"}
             </button>
           </div>
-          <p className="field-help">{position ? "ピンをドラッグして位置を微調整できます。" : "地図をタップするか、現在地を取得してください。"}</p>
+          <p className="field-help">地図を動かすかタップして、中央の照準を登録位置に合わせてください。</p>
+          {accuracyNote && <p className="gps-warning" role="status">{accuracyNote}</p>}
           {locationError && <p className="form-error" role="alert">{locationError}</p>}
-          <PositionMap position={position} start={start} focus={focus} onChange={changePosition} />
+          <PositionMap position={position} start={start} focus={focus} onChange={changePosition}
+            onMoving={(active) => {
+              if (active) {
+                manualPosition.current = true;
+                manualRevision.current++;
+              }
+              setMoving(active);
+            }} />
           <p className="coordinates">{position ? `${position.lat.toFixed(6)}, ${position.lng.toFixed(6)}` : "位置未設定"}</p>
         </div>
       </form>

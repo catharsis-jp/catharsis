@@ -32,7 +32,7 @@ button:disabled { opacity: .62; }
 :focus-visible { outline: 3px solid #1877d8; outline-offset: 3px; }
 .app {
   --map-top: calc(var(--safe-top) + 12px);
-  --map-bottom: calc(16px + var(--safe-bottom));
+  --map-bottom: max(18px, var(--safe-bottom));
   position: fixed;
   inset: 0;
   width: 100%;
@@ -79,7 +79,7 @@ html[data-home-screen], html[data-home-screen] body { height: 100vh; }
   left: 50%;
   right: auto;
   transform: translateX(-50%);
-  bottom: max(4px, var(--safe-bottom));
+  bottom: 8px;
   z-index: 1100;
   width: max-content;
 }
@@ -254,7 +254,7 @@ html[data-home-screen], html[data-home-screen] body { height: 100vh; }
 .filters {
   bottom: calc(100% + 8px);
   left: 0;
-  width: 166px;
+  width: min(208px, calc(100vw - var(--left) - var(--right)));
   max-height: calc(100dvh - var(--map-top) - var(--map-bottom) - 150px);
   padding: 5px;
 }
@@ -398,7 +398,7 @@ html[data-home-screen], html[data-home-screen] body { height: 100vh; }
 .field > label, .field legend, .position-heading { font-size: 13px; font-weight: 820; }
 .field legend { margin-bottom: 5px; }
 .segments { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
-.segments:has(input[name="truck"]) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.segments:has(input[name="truck"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .segment { position: relative; display: flex; cursor: pointer; }
 .segment input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .chains button, .segment span { display: grid; place-items: center; flex: 1; min-height: 44px; padding: 5px 3px; border: 1px solid var(--line); border-radius: 9px; text-align: center; font-size: 12px; font-weight: 740; line-height: 1.2; background: #f5f8f7; }
@@ -418,6 +418,23 @@ html[data-home-screen], html[data-home-screen] body { height: 100vh; }
 .position-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .position-heading > span { display: flex; align-items: center; gap: 4px; }
 .position-heading .button { font-size: 12px; }
-.position-map { isolation: isolate; height: 168px; border-radius: 10px; border: 1px solid var(--line); background: #e6efeb; font-size: 13px; }
+.position-map { isolation: isolate; height: 260px; touch-action: none; overscroll-behavior: contain; border-radius: 10px; border: 1px solid var(--line); background: #e6efeb; font-size: 13px; }
+.position-target {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 800;
+  pointer-events: none;
+  color: var(--green);
+  filter: drop-shadow(0 0 1px white) drop-shadow(0 0 2px white);
+}
+.gps-warning { color: #854d0e; font-size: 13px; font-weight: 650; }
+.rating-list dd { white-space: nowrap; }
+.rating-list dt svg { flex: none; }
+@media (max-width: 375px) {
+  .rating-list > div { font-size: 13px; }
+  .segments:has(input[name="toilet"]) span { font-size: 11px; }
+}
 .coordinates { font-variant-numeric: tabular-nums; }
 .form-error { color: #982439; font-size: 13px; overflow-wrap: anywhere; }

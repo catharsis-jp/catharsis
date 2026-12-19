@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
-import { divIcon, type DragEndEvent, type Marker as LeafletMarker } from "leaflet";
+import { useEffect, useRef } from "react";
+import { divIcon } from "leaflet";
+import { Crosshair } from "lucide-react";
 import { Circle, CircleMarker, MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import { pinSvg } from "../lib/pins";
 import { tokyo, statusLabels, type Coordinates, type GpsFix, type Toilet } from "../lib/toilets";
@@ -166,31 +167,62 @@ export function MainMap({ toilets, gps, focus, onSelect }: {
   );
 }
 
-function PickPosition({ onChange }: { onChange: (position: Coordinates) => void }) {
-  useMapEvents({ click: ({ latlng }) => onChange(latlng.wrap()) });
+type PositionControls = {
+  focus: MapFocus | null;
+  onChange: (position: Coordinates) => void;
+  onMoving: (active: boolean) => void;
+};
+
+function PickPosition({ focus, onChange, onMoving }: PositionControls) {
+  const moving = useRef(false);
+  const recentering = useRef(false);
+
+  function begin() {
+    if (recentering.current || moving.current) return;
+    moving.current = true;
+    onMoving(true);
+  }
+
+  const map = useMapEvents({
+    click({ latlng }) {
+      // A tap at the exact center can produce moveend without movestart.
+      begin();
+      map.panTo(latlng, { animate: true, duration: 0.22 });
+    },
+    movestart: begin,
+    moveend() {
+      // Ignore resize-only events and GPS changes already applied by the form.
+      if (!moving.current || recentering.current) return;
+      moving.current = false;
+      const { lat, lng } = map.getCenter().wrap();
+      onChange({ lat, lng });
+      onMoving(false);
+    },
+  });
+
+  useEffect(() => {
+    if (!focus) return;
+    recentering.current = true;
+    try {
+      map.setView(focus, Math.max(map.getZoom(), 16), { animate: false });
+    } finally {
+      recentering.current = false;
+    }
+  }, [focus, map]);
+
   return null;
 }
 
-export function PositionMap({ position, focus, start, onChange }: {
+export function PositionMap({ position, start, ...controls }: PositionControls & {
   position: Coordinates | null;
-  focus: MapFocus | null;
   start: Coordinates;
-  onChange: (position: Coordinates) => void;
 }) {
-  function onDragEnd(event: DragEndEvent) {
-    onChange((event.target as LeafletMarker).getLatLng().wrap());
-  }
-
   return (
     <MapContainer className="position-map" center={start} zoom={position ? 17 : 13}
-      maxZoom={19} zoomControl={false} scrollWheelZoom={false}>
+      maxZoom={19} zoomControl={false} zoomAnimation={false} scrollWheelZoom={false}>
       <TileLayer attribution={attribution} url={tileUrl} maxZoom={19} />
-      <Recenter focus={focus} />
-      <PickPosition onChange={onChange} />
-      {position && (
-        <Marker position={position} icon={markerIcon()} draggable title="登録位置" alt="登録位置"
-          eventHandlers={{ dragend: onDragEnd }} />
-      )}
+      <PickPosition {...controls} />
+      <Crosshair className="position-target" aria-hidden="true" size={36} strokeWidth={2.5} />
     </MapContainer>
   );
 }
