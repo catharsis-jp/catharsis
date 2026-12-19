@@ -142,6 +142,7 @@ function matchesSelection(toilet: Toilet, active: Filter[]) {
 export default function Catharsis() {
   const [toilets, setToilets] = useState<Toilet[]>([]);
   const [activeFilters, setActiveFilters] = useState<Filter[]>([]);
+  const [showSmoking, setShowSmoking] = useState(false);
   const [popup, setPopup] = useState<"filters" | "legend" | null>(null);
   const [gps, setGps] = useState<GpsFix | null>(null);
   const [focus, setFocus] = useState<MapFocus | null>(null);
@@ -154,8 +155,10 @@ export default function Catharsis() {
   const [editor, setEditor] = useState<{ original: Toilet | null } | null>(null);
   const selected = toilets.find(({ id }) => id === selectedId);
   const visible = useMemo(
-    () => activeFilters.length ? toilets.filter((toilet) => matchesSelection(toilet, activeFilters)) : toilets,
-    [toilets, activeFilters],
+    () => toilets.filter((row) => row.facility_type === "smoking_area"
+      ? showSmoking
+      : matchesSelection(row, activeFilters)),
+    [toilets, activeFilters, showSmoking],
   );
 
   useEffect(() => {
@@ -222,10 +225,13 @@ export default function Catharsis() {
   async function save(survey: Survey) {
     const row = await saveToilet(survey);
     setToilets((previous) => [...previous.filter(({ id }) => id !== row.id), row]);
-    if (!matchesSelection(row, activeFilters)) setActiveFilters([]);
+    const smoking = row.facility_type === "smoking_area";
+    const newSmoking = smoking && editor?.original === null;
+    if (newSmoking) setShowSmoking(true);
+    if (!smoking && !matchesSelection(row, activeFilters)) setActiveFilters([]);
     moveTo(row);
     setEditor(null);
-    setSelectedId(row.id);
+    setSelectedId(newSmoking ? null : row.id);
     setNotice("調査を保存しました。");
   }
 
@@ -290,7 +296,7 @@ export default function Catharsis() {
         <div className="filter-control" data-map-popup="">
           <button id="filters-toggle" type="button" className="filter-toggle"
             aria-expanded={popup === "filters"} aria-controls="map-filters"
-            data-active={activeFilters.length > 0}
+            data-active={activeFilters.length > 0 || showSmoking}
             onClick={() => setPopup(popup === "filters" ? null : "filters")}>
             絞り込み
             {activeFilters.length > 0 && <span className="filter-count">{activeFilters.length}</span>}
@@ -306,6 +312,11 @@ export default function Catharsis() {
                 </button>
               );
             })}
+            <button className="filter smoking-toggle" type="button" role="switch"
+              aria-checked={showSmoking} onClick={() => setShowSmoking((shown) => !shown)}>
+              喫煙所を表示
+              <span aria-hidden="true" />
+            </button>
           </nav>
         </div>
         <div className="map-actions">

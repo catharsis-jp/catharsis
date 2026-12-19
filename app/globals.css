@@ -266,7 +266,24 @@ html[data-home-screen], html[data-home-screen] body { height: 100vh; }
   border-radius: 10px;
   text-align: left;
 }
-.filter[aria-pressed="true"] { color: var(--green); background: #e0f3e9; }
+.smoking-toggle > span {
+  width: 36px;
+  height: 22px;
+  padding: 3px;
+  border-radius: 99px;
+  background: var(--muted);
+}
+.smoking-toggle > span::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: white;
+}
+.smoking-toggle[aria-checked="true"] > span { background: var(--green); }
+.smoking-toggle[aria-checked="true"] > span::before { transform: translateX(14px); }
+.smoking-toggle[aria-checked="true"], .filter[aria-pressed="true"] { color: var(--green); background: #e0f3e9; }
 .filter:focus-visible { outline-offset: -3px; }
 @media (max-height: 480px) {
   .filters { max-height: calc(100dvh - var(--map-top) - var(--map-bottom) - 68px); }

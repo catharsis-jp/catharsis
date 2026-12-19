@@ -71,6 +71,10 @@ function statusBadge(pin: Toilet) {
 }
 
 function pinBody(pin?: Toilet): string {
+  if (pin?.facility_type === "smoking_area") {
+    return `<path d="${drop}" fill="#6B4423" stroke="#FFFFFF" stroke-width="${rimWidth}" stroke-linejoin="round"/>
+    <circle cx="21" cy="24" r="5.2" fill="#FF3B30"/>`;
+  }
   const chain = pin?.chain_name?.trim();
   if (pin?.facility_type === "convenience" && (chain === "デイリーヤマザキ" || chain === "daily_yamazaki")) {
     const clipId = "daily-drop-" + (pin.id || "preview").replace(/[^a-zA-Z0-9_-]/g, "");
