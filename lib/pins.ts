@@ -13,7 +13,7 @@ const brands = new Map<string, Stripes>([
   ["ミニストップ", {
     outline: "#0066CC",
     colors: ["#F7B500", "#FFFFFF", "#0066CC", "#FFFFFF", "#FF5500"],
-    heights: [46, 5, 19, 5, 25],
+    heights: [49, 6, 12, 4, 29],
   }],
 ]);
 
