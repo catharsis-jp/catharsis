@@ -26,6 +26,7 @@ function Detail({ toilet, onClose, onEdit, onDelete }: {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const smoking = toilet.facility_type === "smoking_area";
   const status = toilet.is_surveyed ? toilet.toilet_status : null;
   const chain = toilet.facility_type === "convenience" ? toilet.chain_name?.trim() : null;
   const date = toilet.updated_at ? new Intl.DateTimeFormat("ja-JP", {
@@ -41,10 +42,10 @@ function Detail({ toilet, onClose, onEdit, onDelete }: {
   const car = normalizeCar(toilet.car_parking);
   const truck = normalizeTruck(toilet.truck_parking);
   const rows: { label: string; icon: ReactNode; value: string; tone?: string }[] = [
-    { label: "トイレ貸出", icon: <ToiletIcon size={19} />, value: rating(statusLabels, status), tone: status ?? "unknown" },
+    ...(smoking ? [] : [{ label: "トイレ貸出", icon: <ToiletIcon size={19} />, value: rating(statusLabels, status), tone: status ?? "unknown" }]),
     { label: vehicleLabels.car, icon: <CarFront size={19} />, value: toilet.is_surveyed && toilet.car_parking && !car ? "要確認" : rating(carParking, car) },
     { label: vehicleLabels.truck, icon: <Truck size={19} />, value: toilet.is_surveyed && toilet.truck_parking && !truck ? "要確認" : rating(truckParking, truck) },
-    ...(status === "ng" ? [] : [
+    ...(smoking || status === "ng" ? [] : [
       { label: "清潔度", icon: <Sparkles size={19} />, value: rating(equipmentLabels, toilet.cleanliness) },
     ]),
   ];

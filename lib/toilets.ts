@@ -18,7 +18,7 @@ export const toiletStatuses = {
 } as const;
 
 export const vehicleLabels = {
-  car: "乗用車・2t（標準）",
+  car: "乗用車・2tトラック（標準）",
   truck: "中型・大型トラック（4t〜）",
 } as const;
 
@@ -111,7 +111,7 @@ export type Toilet = {
 };
 
 export type Survey = Toilet & {
-  toilet_status: Status;
+  toilet_status: Status | null;
   car_parking: CarParking;
   truck_parking: TruckParking;
   cleanliness: keyof typeof cleanliness | null;
@@ -133,7 +133,7 @@ function hasParkingSpace(toilet: Toilet, filter: "car" | "truck") {
 export function matchesFilter(toilet: Toilet, filter: Filter) {
   switch (filter) {
     case "all": return true;
-    case "ok": return toilet.is_surveyed && (toilet.toilet_status === "ok" || toilet.toilet_status === "no_ask");
+    case "ok": return toilet.facility_type !== "smoking_area" && toilet.is_surveyed && (toilet.toilet_status === "ok" || toilet.toilet_status === "no_ask");
     case "car":
     case "truck": return hasParkingSpace(toilet, filter);
     case "unsurveyed": return !toilet.is_surveyed;

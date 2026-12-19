@@ -154,10 +154,11 @@ export function MainMap({ toilets, gps, focus, onSelect }: {
       )}
       {toilets.map((toilet) => {
         const status = toilet.is_surveyed ? toilet.toilet_status : null;
+        const description = toilet.facility_type === "smoking_area" ? "喫煙所" : status ? statusLabels[status] : "未調査";
         const icon = markerIcon(toilet);
         return (
           <Marker key={toilet.id + toilet.updated_at} position={toilet} icon={icon}
-            title={`${toilet.name} · ${status ? statusLabels[status] : "未調査"}`}
+            title={`${toilet.name} · ${description}`}
             alt={toilet.name}
             eventHandlers={{ click: () => onSelect(toilet.id) }}
           />

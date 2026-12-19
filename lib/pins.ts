@@ -60,6 +60,7 @@ function body(fill: string | Stripes) {
 }
 
 function statusBadge(pin: Toilet) {
+  if (pin.facility_type === "smoking_area") return "";
   const status = pin.is_surveyed ? pin.toilet_status : null;
   const { color, mark } = badges[status ?? "unknown"] ?? badges.unknown;
   return `<g transform="translate(34 13)" style="filter:drop-shadow(0 1px 1px #0004)">

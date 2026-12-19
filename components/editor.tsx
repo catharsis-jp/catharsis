@@ -69,6 +69,7 @@ export function Editor({ original, gps, onFix, onClose, onSave, onDelete }: {
   const [start] = useState<Coordinates>(original ?? gps ?? tokyo);
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const [facility, setFacility] = useState<Toilet["facility_type"]>(original?.facility_type ?? "convenience");
+  const smoking = facility === "smoking_area";
   const [name, setName] = useState(original?.name ?? "");
   const [chain, setChain] = useState(original?.chain_name?.trim() || null);
   const [toilet, setToilet] = useState(() => initialStatus(original));
@@ -152,7 +153,7 @@ export function Editor({ original, gps, onFix, onClose, onSave, onDelete }: {
       positionPanel.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
       return;
     }
-    if (!toilet || !car || !truck || (toilet !== "ng" && !clean)) {
+    if (!car || !truck || (!smoking && (!toilet || (toilet !== "ng" && !clean)))) {
       setError("評価をすべて選択してください。");
       return;
     }
@@ -170,10 +171,10 @@ export function Editor({ original, gps, onFix, onClose, onSave, onDelete }: {
         lat: position.lat,
         lng: position.lng,
         facility_type: facility,
-        toilet_status: toilet,
+        toilet_status: smoking ? null : toilet,
         car_parking: car,
         truck_parking: truck,
-        cleanliness: toilet === "ng" ? null : clean,
+        cleanliness: smoking || toilet === "ng" ? null : clean,
         chain_name: facility === "convenience" ? chain : null,
         is_anchor: true,
         updated_by: "カタルシス",
@@ -219,20 +220,24 @@ export function Editor({ original, gps, onFix, onClose, onSave, onDelete }: {
         )}
         <input id="facility-name" ref={nameInput} className="text-input" required value={name}
           aria-label="店名・施設名" placeholder="店名・施設名" onChange={(event) => setName(event.target.value)} />
-        <Choices<Status> name="toilet" label="トイレ貸出" options={toiletStatuses} value={toilet}
-          disabled={(status) => facility === "public_toilet" && blockedForPublic(status)}
-          onChange={(next) => {
-            setToilet(next);
-            if (next === "ng") setClean(null);
-          }} />
-        {original?.toilet_status === "conditional" && !toilet &&
-          <p className="field-help">旧評価は「条件付き」です。現在の貸出条件を選択してください。</p>}
+        {!smoking && (
+          <>
+            <Choices<Status> name="toilet" label="トイレ貸出" options={toiletStatuses} value={toilet}
+              disabled={(status) => facility === "public_toilet" && blockedForPublic(status)}
+              onChange={(next) => {
+                setToilet(next);
+                if (next === "ng") setClean(null);
+              }} />
+            {original?.toilet_status === "conditional" && !toilet &&
+              <p className="field-help">旧評価は「条件付き」です。現在の貸出条件を選択してください。</p>}
+          </>
+        )}
         <Choices name="car" label={vehicleLabels.car} options={carParking} value={car} onChange={setCar} />
         <Choices name="truck" label={vehicleLabels.truck} options={truckParking} value={truck} onChange={setTruck} />
         {original?.truck_parking && !truck && (
           <p className="field-help">旧データの駐車環境は要確認です。4t以上の項目を選択してください。</p>
         )}
-        <Choices name="clean" label="清潔度（設備状態）" disabled={() => toilet === "ng"} options={cleanliness} value={clean} onChange={setClean} />
+        {!smoking && <Choices name="clean" label="清潔度（設備状態）" disabled={() => toilet === "ng"} options={cleanliness} value={clean} onChange={setClean} />}
         <div className="field">
           <label htmlFor="memo">一言メモ <span className="optional">任意</span></label>
           <input id="memo" className="text-input" value={memo} placeholder="例：レジでひと声かける"
