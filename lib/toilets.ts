@@ -2,6 +2,7 @@ export const facilities = {
   convenience: "コンビニ",
   commercial: "商業施設",
   public_toilet: "公衆便所",
+  smoking_area: "喫煙所",
 } as const;
 
 export const chains = [

@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { LocateFixed, MapPin, Save } from "lucide-react";
+import { Cigarette, LocateFixed, MapPin, Save } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   carParking, chains, cleanliness, facilities, normalizeCar, normalizeTruck, getGps, gpsWarning, vehicleLabels, tokyo, toiletStatuses, truckParking,
@@ -40,14 +40,18 @@ function Choices<K extends string>({ name, label, options, value, onChange, disa
   return (
     <fieldset className="field">
       <legend>{label}</legend>
-      <div className="segments">
-        {keys.map((key) => (
-          <label key={key} className="segment">
-            <input type="radio" name={name} value={key} checked={key === value}
-              disabled={disabled?.(key)} required onChange={() => onChange(key)} />
-            <span>{options[key]}</span>
-          </label>
-        ))}
+      <div className={name === "facility" ? "segments facility-options" : "segments"}>
+        {keys.map((key) => {
+          const smoking = name === "facility" && key === "smoking_area";
+          return (
+            <label key={key} className="segment">
+              <input type="radio" name={name} value={key} checked={key === value}
+                aria-label={smoking ? "喫煙所" : undefined} title={smoking ? "喫煙所" : undefined}
+                disabled={disabled?.(key)} required onChange={() => onChange(key)} />
+              <span>{smoking ? <Cigarette size={20} stroke="currentColor" aria-hidden="true" /> : options[key]}</span>
+            </label>
+          );
+        })}
       </div>
     </fieldset>
   );
