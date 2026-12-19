@@ -3,14 +3,18 @@ import type { Toilet } from "./toilets";
 type Stripes = { outline: string } & (
   | { colors: [string, string, string]; heights: [number, number, number] }
   | { colors: [string, string, string, string]; heights: [number, number, number, number] }
+  | { colors: [string, string, string, string, string]; heights: [number, number, number, number, number] }
 );
 
 const brands = new Map<string, Stripes>([
   ["セブン-イレブン", { outline: "#008060", colors: ["#F58220", "#EE1C25", "#008060"], heights: [34, 33, 33] }],
   ["ファミリーマート", { outline: "#28A738", colors: ["#28A738", "#FFFFFF", "#0077B6"], heights: [44, 12, 44] }],
   ["ローソン", { outline: "#008CD6", colors: ["#008CD6", "#FFFFFF", "#FF66A3", "#FFFFFF"], heights: [50, 11, 12, 27] }],
-  ["デイリーヤマザキ", { outline: "#C8161D", colors: ["#F5C518", "#FFFFFF", "#C8161D"], heights: [44, 12, 44] }],
-  ["ミニストップ", { outline: "#F7B500", colors: ["#F7B500", "#FFFFFF", "#003882"], heights: [44, 12, 44] }],
+  ["ミニストップ", {
+    outline: "#0066CC",
+    colors: ["#F7B500", "#FFFFFF", "#0066CC", "#FFFFFF", "#FF5500"],
+    heights: [46, 5, 19, 5, 25],
+  }],
 ]);
 
 const badges = {
@@ -65,16 +69,34 @@ function statusBadge(pin: Toilet) {
   </g>`;
 }
 
-export function pinSvg(pin?: Toilet): string {
+function pinBody(pin?: Toilet): string {
+  const chain = pin?.chain_name?.trim();
+  if (pin?.facility_type === "convenience" && (chain === "デイリーヤマザキ" || chain === "daily_yamazaki")) {
+    const clipId = "daily-drop-" + (pin.id || "preview").replace(/[^a-zA-Z0-9_-]/g, "");
+    return `<defs><clipPath id="${clipId}"><path d="${drop}"/></clipPath></defs>
+    <path d="${drop}" fill="#E60012"/>
+    <g clip-path="url(#${clipId})">
+      <rect x="8" y="36.6" width="26" height="2.04" fill="#FFFFFF"/>
+      <path d="${drop}" fill="none" stroke="#E60012" stroke-width="3.1" stroke-linejoin="round"/>
+      <circle cx="21" cy="24" r="9.6" fill="#FFF100"/>
+      <circle cx="21" cy="24" r="4.95" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    </g>
+    <path d="${drop}" fill="none" stroke="#FFFFFF" stroke-width="0.8" stroke-linejoin="round"/>`;
+  }
+
   const fill = palette(pin);
   const outline = typeof fill === "string" ? fill : fill.outline;
-  return `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="54" height="56"
-    viewBox="0 0 54 56" style="overflow:visible;filter:drop-shadow(0 2px 3px rgba(15, 23, 42, 0.35))">
-    ${body(fill)}
+  return `${body(fill)}
     <path d="${drop}" fill="none" stroke="${outline}" stroke-width="${outlineWidth}"
       stroke-linejoin="round" style="clip-path:path('${drop}')"/>
     <path d="${drop}" fill="none" stroke="#FFFFFF" stroke-width="${rimWidth}" stroke-linejoin="round"/>
-    <circle cx="21" cy="24" r="5.2" fill="#FFFFFF" stroke="${outline}" stroke-width="1.8"/>
+    <circle cx="21" cy="24" r="5.2" fill="#FFFFFF" stroke="${outline}" stroke-width="1.8"/>`;
+}
+
+export function pinSvg(pin?: Toilet): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="54" height="56"
+    viewBox="0 0 54 56" style="overflow:visible;filter:drop-shadow(0 2px 3px rgba(15, 23, 42, 0.35))">
+    ${pinBody(pin)}
     ${pin ? statusBadge(pin) : ""}
   </svg>`;
 }
