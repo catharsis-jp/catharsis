@@ -201,6 +201,45 @@ function PickPosition({ focus, onChange, onMoving }: PositionControls) {
   });
 
   useEffect(() => {
+    const container = map.getContainer();
+    let frame = 0;
+    let deferred = false;
+
+    function schedule() {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        if (!container.clientWidth || !container.clientHeight) return;
+        // invalidateSize can emit moveend. Never interrupt a user gesture.
+        if (moving.current) {
+          deferred = true;
+          return;
+        }
+        map.invalidateSize({ animate: false });
+      });
+    }
+
+    function afterMove() {
+      if (!deferred) return;
+      deferred = false;
+      schedule();
+    }
+
+    // The editor mounts once per dialog opening, sometimes before showModal().
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null;
+    observer?.observe(container);
+    map.on("moveend", afterMove);
+    schedule();
+    const timer = window.setTimeout(schedule, 250);
+    return () => {
+      observer?.disconnect();
+      map.off("moveend", afterMove);
+      window.clearTimeout(timer);
+      window.cancelAnimationFrame(frame);
+    };
+  }, [map]);
+
+  useEffect(() => {
     if (!focus) return;
     recentering.current = true;
     try {
@@ -218,7 +257,7 @@ export function PositionMap({ position, start, ...controls }: PositionControls &
   start: Coordinates;
 }) {
   return (
-    <MapContainer className="position-map" center={start} zoom={position ? 17 : 13}
+    <MapContainer className="position-map" trackResize={typeof ResizeObserver === "undefined"} center={start} zoom={position ? 17 : 13}
       maxZoom={19} zoomControl={false} zoomAnimation={false} scrollWheelZoom={false}>
       <TileLayer attribution={attribution} url={tileUrl} maxZoom={19} />
       <PickPosition {...controls} />
